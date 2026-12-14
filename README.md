@@ -15,6 +15,16 @@ npm run lint    # vérification TypeScript
 
 ## Fonctionnement des commandes
 
+### Bûches de Noël 2026
+
+La bannière sous le logo et l’entrée « Bûches de Noël » du menu ouvrent `/noel.html`. Le lien « Accueil » revient à la carte traiteur. La réservation des bûches suit les modalités indiquées par Ena sur la carte, par SMS ou Instagram. Elle est indépendante du panier traiteur.
+
+La page utilise les deux JPEG originaux dans `src/noel/assets`. Les fichiers de la V3 intégrée sont dans `src/noel`. Vite compile cette page séparément pour réserver le chargement du module 3D à la collection de Noël. Le service worker met les deux pages en cache.
+
+Après compilation, lancer `npm run preview -- --host 127.0.0.1 --port 3002`, puis `npm run verify:noel` dans un second terminal. La vérification couvre les deux entrées, la manipulation d’une couche, le retour avec panier conservé et la réservation hors ligne. Elle ne transmet aucun message.
+
+### Carte traiteur
+
 Il n'y a pas de backend : à la validation, l'app ouvre WhatsApp avec le récapitulatif complet de la commande
 pré-rempli. La commande n'est transmise que lorsque le client envoie ce message.
 

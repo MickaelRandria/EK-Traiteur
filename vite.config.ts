@@ -6,6 +6,14 @@ import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
   return {
+    build: {
+      rollupOptions: {
+        input: {
+          atelier: path.resolve(__dirname, 'index.html'),
+          noel: path.resolve(__dirname, 'noel.html'),
+        },
+      },
+    },
     plugins: [
       react(),
       tailwindcss(),

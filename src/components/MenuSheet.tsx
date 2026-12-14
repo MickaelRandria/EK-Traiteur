@@ -34,6 +34,10 @@ export const MenuSheet: React.FC<MenuSheetProps> = ({
   return (
     <Sheet open={open} onClose={onClose} title="Ena’s Kitchen" eyebrow="L’atelier du recevoir · Bordeaux">
       <nav className="flex flex-col border-t border-line">
+        <a href="/noel.html" onClick={onClose} className="flex items-center justify-between border-b border-line py-4 text-[#531126]">
+          <span className="font-serif italic text-[26px] leading-none">Bûches de Noël</span>
+          <ArrowRight size={16} strokeWidth={1.3} />
+        </a>
         {links.map((link, i) => (
           <motion.button
             key={link.label}

@@ -5,6 +5,7 @@ import { MenuItem, CartItem, CategoryType, EventPlan, OrderSubmission } from './
 import { MENU_DATA, DIET_FILTERS, DietFilter } from './data/menuData';
 export { MENU_DATA };
 import { Header } from './components/Header';
+import { ChristmasBanner } from './components/ChristmasBanner';
 import { Hero } from './components/Hero';
 import { BaoStory } from './components/BaoStory';
 import { MenuGrid } from './components/MenuGrid';
@@ -95,7 +96,7 @@ export default function App() {
 
   // Retours visuels
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const toastTimeout = useRef<ReturnType<typeof setTimeout>>();
+  const toastTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [flyers, setFlyers] = useState<Flyer[]>([]);
   const bagRef = useRef<HTMLButtonElement>(null);
 
@@ -274,6 +275,7 @@ export default function App() {
             bagRef={bagRef}
           />
 
+          <ChristmasBanner />
           <PWAInstallButton variant="banner" />
 
           <main className="flex-1 pb-32">

@@ -159,6 +159,31 @@ button:disabled { cursor: default; }
 :where(button, a, input, textarea, select):focus-visible { outline: 2px solid var(--color-sage); outline-offset: 5px; }
 ::selection { background: #e8b79770; }
 .atelier-shell { width: 100%; max-width: 1440px; margin: auto; }
+.christmas-banner {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 3vw, 26px);
+  margin: 0 clamp(20px, 4vw, 64px);
+  padding: 12px clamp(12px, 3vw, 28px);
+  background: #c3d3e2;
+  color: #531126;
+  border-radius: 6px;
+  outline: 1px solid #5311266b;
+  outline-offset: -5px;
+}
+.christmas-banner:hover { outline-color: #531126; }
+.christmas-banner:focus-visible { outline: 2px solid #531126; outline-offset: 3px; }
+.christmas-slices { display: flex; padding-left: 4px; }
+.christmas-slices svg {
+  width: clamp(32px, 9.6vw, 46px);
+  height: auto;
+  clip-path: inset(0 round 50% 50% 2% 2%);
+}
+.christmas-slices svg + svg { margin-left: -6px; }
+@media (max-width: 359px) {
+  .christmas-slices svg { width: 26px; }
+  .christmas-banner { gap: 8px; }
+}
 .atelier-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
 .text-link { display: inline-flex; align-items: center; justify-content: center; gap: 18px; min-height: 44px; font-size: 13px; color: var(--color-sage); border-bottom: 1px solid var(--color-line-strong); width: fit-content; transition: border-color .2s; }
 .text-link:hover { border-color: var(--color-sage); }
