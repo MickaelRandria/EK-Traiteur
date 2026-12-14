@@ -23,7 +23,15 @@ async function main() {
       const context = await browser.newContext({ viewport, reducedMotion: 'reduce', timezoneId: 'Europe/Paris' });
       await context.addInitScript(() => {
         sessionStorage.setItem('ek_intro_seen', 'true');
-        window.open = url => { window.__testWhatsAppUrl = url; return null; };
+        const originalFetch = window.fetch;
+        window.fetch = async (url, options) => {
+          if (url !== '/api/reservations') return originalFetch(url, options);
+          const previous = window.__sent;
+          window.__sent = JSON.parse(options.body);
+          if (!previous) return Response.json({error:'Indisponible'}, {status:503});
+          window.__retrySameId = previous.requestId === window.__sent.requestId;
+          return Response.json({ reference: 'EK-TEST' }, {status:201});
+        };
       });
       const page = await context.newPage();
       page.on('pageerror', error => errors.push(error.message));
@@ -72,12 +80,19 @@ async function main() {
       const date = await checkout.locator('#checkout-date').getAttribute('min');
       await checkout.locator('#checkout-date').fill(date);
       await checkout.getByRole('radio', { name: /Retrait/ }).click();
-      await checkout.getByRole('button', { name: 'Envoyer sur WhatsApp' }).click();
-      const whatsApp = await page.evaluate(() => window.__testWhatsAppUrl);
-      assert(whatsApp && decodeURIComponent(whatsApp).includes('30 × Bao'), 'Incorrect order payload');
-      assert(decodeURIComponent(whatsApp).includes('48,00'), 'Incorrect order total');
-      assert(decodeURIComponent(whatsApp).includes('15 invités'), 'Event plan missing from order');
-      report.push(`${viewport.width}px: 6 products, no overflow, images loaded, product → 30 pieces → reception → checkout → intercepted WhatsApp payload OK`);
+      await checkout.getByRole('button', { name: 'Envoyer ma commande' }).click();
+      await checkout.getByRole('alert').waitFor();
+      assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('ek_cart'))[0].quantity),30);
+      await checkout.getByRole('button', { name: 'Envoyer ma commande' }).click();
+      await page.locator('#order-confirmation-modal').waitFor();
+      assert(await page.evaluate(() => window.__retrySameId));
+      const request = await page.evaluate(() => window.__sent);
+      assert.equal(request.kind, 'traiteur');
+      assert.deepEqual(request.items, [{ id:'bao-poulet', quantity:30 }]);
+      assert.equal(request.event.guests,15);
+      assert.equal(request.delivery,false);
+      assert((await page.locator('#order-confirmation-modal').innerText()).includes('48,00'));
+      report.push(`${viewport.width}px: 6 products, no overflow, images loaded, product → 30 pieces → reception → checkout → intercepted reservation OK`);
       await context.close();
     }
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: 'Europe/Paris' });

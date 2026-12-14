@@ -1,0 +1,154 @@
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { get, put, BlobPreconditionFailedError } from "@vercel/blob";
+import { closingTime, price, statuses, type Order } from "../src/reservations.js";
+import { recipes } from "../src/noel/recipes.js";
+import { MENU_DATA } from "../src/data/menuData.js";
+import { describeEvent, getMinEventDate, isQuoteItem, MIN_PIECES_PER_VARIETY, OCCASIONS, RECEPTION_FORMATS } from "../src/utils/order.js";
+
+type Entry = Order & { requestId: string };
+const path = "reservations/commandes.json";
+
+async function loadOrders() {
+  const result = await get(path, { access: "private", useCache: false });
+  if (!result) return { orders: [] as Entry[], etag: undefined };
+  if (!result.stream || !result.blob.etag) throw new Error("Missing data");
+  const orders: Entry[] = await new Response(result.stream).json();
+  if (!Array.isArray(orders)) throw new Error("Invalid collection");
+  return { orders, etag: result.blob.etag };
+}
+
+async function saveOrders(orders: Entry[], etag?: string) {
+  await put(path, JSON.stringify(orders), {
+    access: "private", addRandomSuffix: false, contentType: "application/json",
+    allowOverwrite: !!etag, ifMatch: etag,
+  });
+}
+
+function reply(data: object, status = 200) {
+  return Response.json(data, { status, headers: {
+    "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
+  } });
+}
+const error = (message: string, status = 400) => reply({ error: message }, status);
+const text = (value: unknown) => typeof value === "string" ? value.trim().replace(/\s+/g, " ") : "";
+const list = (orders: Entry[]) => reply({ orders: orders.map(({ requestId, ...order }) => order) });
+
+function authorized(request: Request) {
+  const secret = process.env.ENA_ADMIN_SHA256?.trim();
+  const key = request.headers.get("authorization")?.match(/^Bearer ([\w-]{24,128})$/)?.[1];
+  if (!key || !secret || !/^[a-f0-9]{64}$/.test(secret)) return false;
+  return timingSafeEqual(createHash("sha256").update(key).digest(), Buffer.from(secret, "hex"));
+}
+
+function parseOrder(data: Record<string, unknown>, now: number): Entry | Response {
+  const { counts, delivery, requestId } = data;
+  if (typeof requestId !== "string" || !/^[a-f0-9]{32}$/.test(requestId))
+    return error("Rouvrez la réservation et réessayez.");
+  if (typeof delivery !== "boolean") return error("Choisissez le mode de remise.");
+  const name = text(data.name);
+  const phone = text(data.phone).replace(/[ .()-]/g, "");
+  const address = delivery ? text(data.address) : "";
+  if (name.length < 2 || name.length > 100 || !/\p{L}/u.test(name))
+    return error("Indiquez votre nom.");
+  if (!/^(?:0[1-9]\d{8}|\+[1-9]\d{7,14}|00[1-9]\d{7,14})$/.test(phone))
+    return error("Vérifiez votre numéro de téléphone et son indicatif.");
+  if (delivery && (address.length < 6 || address.length > 250))
+    return error("Indiquez votre adresse complète avec la ville.");
+  const common = {
+    requestId, delivery, name, phone, address,
+    reference: "EK-" + randomBytes(5).toString("hex").toUpperCase(),
+    created: now, status: "pending" as const,
+  };
+  if (data.kind === "noel") {
+    if (!Array.isArray(counts) || counts.length !== recipes.length || !counts.some(Boolean) ||
+        !counts.every(n => Number.isInteger(n) && n >= 0 && n <= 99)) return error("Vérifiez votre sélection.");
+    const items = recipes.flatMap(({name}, i) => counts[i] ? [{name, quantity: counts[i]}] : []);
+    return { ...common, kind: "noel", date: "2026-12-24", items, total: price(counts, delivery) };
+  }
+  const { date, items } = data;
+  if (data.kind !== "traiteur" || !Array.isArray(items) || !items.length || items.length > MENU_DATA.length)
+    return error("Vérifiez votre sélection.");
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date < getMinEventDate(now) ||
+      !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10) !== date)
+    return error("Vérifiez la date de votre réception.");
+  const email = text(data.email), notes = text(data.notes);
+  if (email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))
+    return error("Vérifiez votre adresse e-mail.");
+  if (notes.length > 800) return error("Limitez vos précisions à 800 caractères.");
+  const lines: Order["items"] = [];
+  let cents = 0;
+  const seen = new Set<string>();
+  for (const line of items) {
+    const item = MENU_DATA.find(product => product.id === line?.id);
+    const qty = line?.quantity;
+    if (!item || seen.has(item.id) || !Number.isInteger(qty) || qty > 99999 ||
+        qty < (isQuoteItem(item) ? 1 : MIN_PIECES_PER_VARIETY))
+      return error("Vérifiez les quantités de votre sélection.");
+    seen.add(item.id);
+    cents += Math.round(item.price * 100) * qty;
+    lines.push({ name: item.name, quantity: qty, quote: isQuoteItem(item) });
+  }
+  let event: string | undefined;
+  if (data.event) {
+    const { guests, format, occasion } = data.event as Record<string, any>;
+    if (!Number.isInteger(guests) || guests < 1 || guests > 99999 ||
+        !OCCASIONS.some(o => o.id === occasion) || !RECEPTION_FORMATS.some(f => f.id === format))
+      return error("Vérifiez les détails de la réception.");
+    event = describeEvent({ guests, format, occasion });
+  }
+  return { ...common, kind: "traiteur", date, items: lines, total: cents / 100, email, notes, event };
+}
+
+// A single, small order register. Re-read on a concurrent write to avoid
+// losing another reservation or a change Ena just made.
+export async function handle(request: Request, read = loadOrders, write = saveOrders, now = Date.now()) {
+  const method = request.method;
+  if (!["GET", "POST", "PATCH", "DELETE"].includes(method)) return error("Méthode inconnue.", 405);
+  if (method !== "POST" && !authorized(request)) return error("Code d’accès incorrect.", 401);
+  if (method === "GET") return list((await read()).orders);
+  if (!request.headers.get("content-type")?.startsWith("application/json") ||
+      request.headers.get("sec-fetch-site") === "cross-site") return error("Requête refusée.", 403);
+  const raw = await request.text();
+  if (raw.length > 4096) return error("Demande trop longue.", 413);
+  let body;
+  try { body = JSON.parse(raw); } catch { return error("Demande illisible."); }
+  if (!body || typeof body !== "object") return error("Demande invalide.");
+  const entry = method === "POST" ? parseOrder(body, now) : null;
+  if (entry instanceof Response) return entry;
+  if (method === "PATCH" && (typeof body.status !== "string" || !Object.hasOwn(statuses, body.status))) return error("Statut inconnu.");
+
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const { orders, etag } = await read();
+    if (entry) {
+      const existing = orders.find(item => item.requestId === entry.requestId);
+      if (existing) return reply({ reference: existing.reference });
+      if (entry.kind === 'noel' && now >= closingTime) return error("Les réservations de Noël 2026 sont closes.", 410);
+      if (orders.filter(o => o.phone === entry.phone && now - o.created < 600_000).length >= 3)
+        return error("Plusieurs demandes ont déjà été reçues. Réessayez dans dix minutes.", 429);
+      orders.unshift(entry);
+    } else {
+      const index = orders.findIndex(o => o.reference === body.reference);
+      if (index < 0) return error("Demande introuvable. Actualisez la liste.", 404);
+      if (method === "DELETE") orders.splice(index, 1);
+      else orders[index].status = body.status;
+    }
+    try {
+      await write(orders, etag);
+      return entry ? reply({ reference: entry.reference }, 201) : list(orders);
+    } catch (reason) {
+      if (etag && !(reason instanceof BlobPreconditionFailedError)) throw reason;
+    }
+  }
+  return error("La liste est en cours de modification. Réessayez.", 409);
+}
+
+export default {
+  async fetch(request: Request) {
+    try {
+      return await handle(request);
+    } catch (cause) {
+      console.error("Reservations unavailable", cause instanceof Error ? cause.name : "unknown");
+      return error("Enregistrement indisponible. Réessayez dans un instant.", 503);
+    }
+  },
+};

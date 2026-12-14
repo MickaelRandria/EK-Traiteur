@@ -1,6 +1,5 @@
-import { CartItem, EventPlan, MenuItem, Occasion, OrderSubmission, ReceptionFormat } from '../types';
+import type { CartItem, EventPlan, MenuItem, Occasion, ReceptionFormat } from '../types';
 
-export const WHATSAPP_NUMBER = '33617960640';
 export const MIN_PIECES_PER_VARIETY = 20;
 /** Délai minimum (en jours) entre la commande et l'événement, pour laisser le temps de préparer. */
 export const MIN_LEAD_DAYS = 3;
@@ -57,10 +56,11 @@ export const toDateInputValue = (date: Date) => {
   return `${y}-${m}-${d}`;
 };
 
-export const getMinEventDate = () => {
-  const d = new Date();
-  d.setDate(d.getDate() + MIN_LEAD_DAYS);
-  return toDateInputValue(d);
+export const getMinEventDate = (now = Date.now()) => {
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Paris' }).format(now);
+  const d = new Date(today + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + MIN_LEAD_DAYS);
+  return d.toISOString().slice(0, 10);
 };
 
 /** "2026-10-14" → "mercredi 14 octobre 2026" */
@@ -74,41 +74,3 @@ export const formatEventDate = (isoDate: string) => {
     year: 'numeric',
   });
 };
-
-export const generateOrderNumber = () => {
-  const now = new Date();
-  const datePart = toDateInputValue(now).slice(2).replace(/-/g, '');
-  const suffix = Math.floor(1000 + Math.random() * 9000);
-  return `EK-${datePart}-${suffix}`;
-};
-
-export const buildOrderMessage = (order: OrderSubmission) => {
-  const quoteItems = order.items.filter((entry) => isQuoteItem(entry.item));
-  const lines = [
-    `Bonjour Ena's Kitchen ! Voici ma commande :`,
-    ``,
-    `*Commande ${order.orderNumber}*`,
-    `👤 ${order.customerName}`,
-    `📞 ${order.customerPhone}`,
-    ...(order.customerEmail ? [`✉️ ${order.customerEmail}`] : []),
-    `📅 Événement : ${formatEventDate(order.eventDate)}`,
-    ...(order.event ? [`🎉 ${describeEvent(order.event)}`] : []),
-    order.deliveryType === 'delivery'
-      ? `🚚 Livraison : ${order.deliveryAddress}`
-      : `🏠 Retrait à l'atelier EK Traiteur`,
-    ``,
-    `*Pièces cocktail (${order.totalPieces} pcs)*`,
-    ...order.items.map((entry) =>
-      isQuoteItem(entry.item)
-        ? `• ${entry.item.name} — sur devis`
-        : `• ${entry.quantity} × ${entry.item.name} — ${formatPrice(entry.item.price * entry.quantity)}`
-    ),
-    ``,
-    `*Total estimé : ${formatPrice(order.totalPrice)} TTC*${quoteItems.length > 0 ? ' (+ créations sur devis)' : ''}`,
-    ...(order.notes?.trim() ? [``, `📝 Remarques : ${order.notes.trim()}`] : []),
-  ];
-  return lines.join('\n');
-};
-
-export const getWhatsAppUrl = (message: string) =>
-  `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;

@@ -7,13 +7,7 @@ import {
 } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  Check,
-  Copy,
-  Instagram,
-  MessageCircle,
   X,
-  Plus,
-  Minus,
   ZoomIn,
   SlidersHorizontal,
   Maximize,
@@ -22,6 +16,7 @@ import {
   ChevronRight,
   ChevronLeft,
 } from "lucide-react";
+import { Booking } from "./Booking";
 import { recipes } from "./recipes";
 import { Viewer } from "./Viewer";
 import carte from "./assets/carte.jpg";
@@ -118,22 +113,14 @@ function Sheet({ side, open, book }: SheetProps) {
           <button
             className="spot"
             style={region([175, 1449, 800, 208], 0)}
-            aria-label="Préparer ma réservation"
+            aria-label="Réserver mes bûches"
             onClick={book}
           />
-          <a
-            className="spot ig"
-            style={region([65, 1780, 1022, 103], 0)}
-            href="https://www.instagram.com/enaskitchen._/"
-            target="_blank"
-            rel="noreferrer"
-            aria-label="Réserver sur Instagram @enaskitchen._"
-          />
-          <a
-            className="spot sms"
-            style={region([65, 1883, 1022, 102], 0)}
-            href="sms:+33617960640"
-            aria-label="Réserver par SMS au 06 17 96 06 40"
+          <button
+            className="spot"
+            style={region([65, 1780, 1022, 205], 0)}
+            onClick={book}
+            aria-label="Réserver directement auprès d’Ena"
           />
         </>
       )}
@@ -178,137 +165,6 @@ function Modal({
   );
 }
 
-function Booking({ id }: { id: number }) {
-  const [counts, setCounts] = useState(recipes.map((_, i) => Number(i === id)));
-  const [delivery, setDelivery] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [manual, setManual] = useState(false);
-  const count = counts.reduce((a, b) => a + b, 0);
-  const total = count * 40 + (delivery && count ? 5 : 0);
-  const message =
-    "Bonjour Ena, pour le 24 décembre 2026, je souhaiterais réserver " +
-    counts
-      .map((n, i) => (n ? n + " × " + recipes[i].name : ""))
-      .filter(Boolean)
-      .join(", ") +
-    (delivery ? " en livraison" : " à retirer à Bordeaux Centre") +
-    ". Pouvez-vous me confirmer la disponibilité ? Merci !";
-  useEffect(() => {
-    setCopied(false);
-    setManual(false);
-  }, [message]);
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(message);
-      setCopied(true);
-    } catch {
-      setManual(true);
-    }
-  }
-  return (
-    <>
-      <div className="kicker">Noël 2026</div>
-      <h2 id="modal-title">Réserver mes bûches</h2>
-      <p>
-        Jusqu’au 21 décembre, en quantités limitées.
-        <br />
-        40 € par bûche de 8 parts.
-      </p>
-      {recipes.map((r, i) => (
-        <div className="counter" key={r.name}>
-          <strong>{r.name}</strong>
-          {[-1, 1].map((n) => (
-            <div className="step" key={n}>
-              {n === 1 && <output>{counts[i]}</output>}
-              <button
-                className="circle"
-                aria-label={(n === 1 ? "Ajouter " : "Retirer ") + r.name}
-                disabled={n === -1 && !counts[i]}
-                onClick={() =>
-                  setCounts(counts.map((v, j) => (j === i ? v + n : v)))
-                }
-              >
-                {n === 1 ? <Plus /> : <Minus />}
-              </button>
-            </div>
-          ))}
-        </div>
-      ))}
-      <fieldset>
-        <legend>Le 24 décembre</legend>
-        <label>
-          <input
-            type="radio"
-            name="delivery"
-            checked={!delivery}
-            onChange={() => setDelivery(false)}
-          />
-          Retrait à Bordeaux Centre
-        </label>
-        <label>
-          <input
-            type="radio"
-            name="delivery"
-            checked={delivery}
-            onChange={() => setDelivery(true)}
-          />
-          Livraison (+5 €)
-        </label>
-      </fieldset>
-      <div className="total" aria-live="polite">
-        Total estimé <strong>{total} €</strong>
-      </div>
-      <p>
-        Envoyez votre demande à Ena par SMS ou copiez-la pour Instagram. Ena
-        vous confirmera la disponibilité.
-      </p>
-      <div className="send">
-        {count > 0 ? (
-          <a
-            className="primary"
-            href={
-              "sms:+33617960640" +
-              (/iPhone|iPad/.test(navigator.userAgent) ? "&" : "?") +
-              "body=" +
-              encodeURIComponent(message)
-            }
-          >
-            <MessageCircle />
-            Préparer le SMS
-          </a>
-        ) : (
-          <button className="primary" disabled>
-            Préparer le SMS
-          </button>
-        )}
-        <button className="primary outline" disabled={!count} onClick={copy}>
-          {copied ? <Check /> : <Copy />}
-          {copied ? "Demande copiée" : "Copier la demande"}
-        </button>
-      </div>
-      {manual && (
-        <textarea
-          readOnly
-          value={message}
-          onFocus={(e) => e.target.select()}
-          aria-label="Demande à copier"
-        />
-      )}
-      <div className="contacts">
-        06 17 96 06 40{" "}
-        <a
-          href="https://www.instagram.com/enaskitchen._/"
-          target="_blank"
-          rel="noreferrer"
-        >
-          <Instagram size={16} />
-          @enaskitchen._
-        </a>
-      </div>
-    </>
-  );
-}
-
 function Velvet() {
   return (
     <svg className="velvet" width="100%" height="100%" aria-hidden="true">
@@ -337,6 +193,7 @@ function Velvet() {
 }
 
 function App() {
+  const [sending, setSending] = useState(false);
   const [page, setPage] = useState(0);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [large, setLarge] = useState(0);
@@ -396,6 +253,7 @@ function App() {
     }
   }, [panel]);
   function close() {
+    if (sending) return;
     if (panel === "viewer" && exit.current) {
       exit.current();
       return;
@@ -458,33 +316,9 @@ function App() {
         <footer className="dock">
           <div className="noel-context">
             <a className="home-link" href="/"><ChevronLeft/>Accueil</a>
-            <div className="hintline" aria-live="polite">
-            <span className="dots" aria-hidden="true">
-              <i className={page === 0 ? "on" : ""} />
-              <i className={page === 1 ? "on" : ""} />
+            <span className="hintline" aria-live="polite">
+              {page ? "Touchez un croquis" : "Touchez une bûche"}
             </span>
-            {page
-              ? "Touchez un croquis"
-              : "Touchez une bûche · 3D"}
-            </div>
-          </div>
-          <div className="actions">
-            <nav aria-label="Feuilleter le menu">
-              <button
-                aria-pressed={page === 0}
-                onClick={() => paper.current?.turn(0)}
-              >
-                <ChevronLeft />
-                La carte
-              </button>
-              <button
-                aria-pressed={page === 1}
-                onClick={() => paper.current?.turn(1)}
-              >
-                Les croquis
-                <ChevronRight />
-              </button>
-            </nav>
             <button
               className="zoom-button"
               aria-label="Agrandir la planche"
@@ -504,6 +338,13 @@ function App() {
             >
               {full ? <Minimize /> : <Maximize />}
             </button>
+          </div>
+          <div className="actions">
+            <nav aria-label="Feuilleter le menu">
+              <button onClick={() => paper.current?.turn(1 - page)}>
+                {page ? <><ChevronLeft />Retour à la carte</> : <>Voir les croquis<ChevronRight /></>}
+              </button>
+            </nav>
             <button className="reserve" onClick={book}>
               Réserver
               <ArrowUpRight />
@@ -538,7 +379,7 @@ function App() {
               book={() => setPanel("booking")}
             />
           )}
-          {panel === "booking" && <Booking id={id} />}
+          {panel === "booking" && <Booking id={id} close={close} setSending={setSending} />}
           {panel === "zoom" && (
             <div ref={zoom} className="pan">
               <h2 className="sr" id="modal-title">

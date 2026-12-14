@@ -1,8 +1,7 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { MessageCircle, Copy, Check } from 'lucide-react';
 import { OrderSubmission } from '../types';
-import { buildOrderMessage, describeEvent, formatEventDate, formatPrice, getWhatsAppUrl, isQuoteItem } from '../utils/order';
+import { describeEvent, formatEventDate, formatPrice, isQuoteItem } from '../utils/order';
 import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
 import { EASE_OUT } from './ui/motion';
 
@@ -19,22 +18,11 @@ const reveal = (delay: number) => ({
 });
 
 export const OrderConfirmationModal: React.FC<OrderConfirmationModalProps> = ({ isOpen, order, onClose }) => {
-  const [copied, setCopied] = useState(false);
   useLockBodyScroll(isOpen);
 
-  const message = order ? buildOrderMessage(order) : '';
   const hasQuoteItems = order?.items.some((entry) => isQuoteItem(entry.item)) ?? false;
   const firstName = order?.customerName.split(' ')[0] ?? '';
 
-  const handleCopySummary = async () => {
-    try {
-      await navigator.clipboard.writeText(message);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
-    } catch {
-      // presse-papiers indisponible : le bouton WhatsApp reste la voie principale
-    }
-  };
 
   return (
     <AnimatePresence>
@@ -73,8 +61,7 @@ export const OrderConfirmationModal: React.FC<OrderConfirmationModalProps> = ({ 
               Merci{firstName ? ` ${firstName}` : ''}.
             </motion.h2>
             <motion.p {...reveal(0.8)} className="text-[15px] text-ink-soft leading-relaxed">
-              Votre récapitulatif est prêt dans WhatsApp. Envoyez le message pour transmettre la commande : Ena's Kitchen
-              vous répondra pour la confirmer{hasQuoteItems ? ' et chiffrer les créations sur devis' : ''}.
+              Votre demande a bien été reçue. Ena vous recontactera pour confirmer la disponibilité{hasQuoteItems ? ' et chiffrer les créations sur devis' : ''}.
             </motion.p>
 
             <motion.div {...reveal(0.95)} className="w-full mt-2 text-left border-y border-line divide-y divide-line">
@@ -85,6 +72,9 @@ export const OrderConfirmationModal: React.FC<OrderConfirmationModalProps> = ({ 
               <Row label={order.deliveryType === 'delivery' ? 'Livraison' : 'Retrait'}>
                 {order.deliveryType === 'delivery' ? order.deliveryAddress : "À l'atelier"}
               </Row>
+              {order.items.map(({item, quantity}) => (
+                <Row key={item.id} label={quantity + ' ×'}>{item.name}{isQuoteItem(item) && ' · sur devis'}</Row>
+              ))}
               <Row label="Sélection">
                 {order.totalPieces} pièces · {formatPrice(order.totalPrice)}
                 {hasQuoteItems ? ' + devis' : ''}
@@ -92,19 +82,9 @@ export const OrderConfirmationModal: React.FC<OrderConfirmationModalProps> = ({ 
             </motion.div>
 
             <motion.div {...reveal(1.1)} className="w-full flex flex-col gap-3 pt-2">
-              <a href={getWhatsAppUrl(message)} target="_blank" rel="noopener noreferrer" className="btn-primary w-full">
-                <MessageCircle className="w-4 h-4" strokeWidth={1.4} />
-                Rouvrir WhatsApp
-              </a>
-              <div className="grid grid-cols-2 gap-2">
-                <button type="button" onClick={handleCopySummary} className="btn-outline">
-                  {copied ? <Check className="w-4 h-4 text-sage" strokeWidth={1.5} /> : <Copy className="w-4 h-4" strokeWidth={1.3} />}
-                  {copied ? 'Copié' : 'Copier le récap'}
-                </button>
-                <button type="button" onClick={onClose} className="btn-outline">
-                  Retour à l'accueil
-                </button>
-              </div>
+              <button type="button" onClick={onClose} className="btn-primary w-full">
+                Retour à l’accueil
+              </button>
             </motion.div>
           </div>
         </motion.div>

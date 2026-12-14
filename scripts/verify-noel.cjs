@@ -40,7 +40,7 @@ async function main() {
       await p.locator('.sheet img').first().evaluate(img => img.decode());
       await checkSize();
       await shot('carte');
-      if (mobile) await p.getByRole('button',{name:'Les croquis'}).tap();
+      if (mobile) await p.getByRole('button',{name:'Voir les croquis'}).tap();
       await p.locator('.label').nth(1).tap();
       await p.locator('.pin[aria-pressed=true]').waitFor();
       await p.waitForTimeout(380);

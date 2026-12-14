@@ -72,7 +72,7 @@ ol {
 
 main {
   --safe: calc(env(safe-area-inset-top) + env(safe-area-inset-bottom));
-  --dock: 98px;
+  --dock: 106px;
   position: relative;
   isolation: isolate;
   overflow: hidden;
@@ -221,10 +221,6 @@ section.current .glint {
 .pan .spot {
   touch-action: manipulation;
 }
-.ig,
-.sms {
-  color: var(--cream);
-}
 @media (hover: hover) {
   .spot:hover {
     background: #fff2;
@@ -251,7 +247,12 @@ section.current .glint {
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  padding-right: 6px;
+  gap: 2px;
+  font-size: 13px;
+}
+.noel-context button {
+  width: 44px;
+  border-radius: 50%;
 }
 .home-link {
   display: inline-flex;
@@ -261,80 +262,52 @@ section.current .glint {
   font-size: 13px;
 }
 .home-link:hover { text-decoration: underline; }
-.hintline,
-.dots,
-.actions,
-nav {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
 .hintline {
-  font-size: clamp(11px, 3.3vw, 13px);
-  letter-spacing: -0.03em;
-  gap: 11px;
-  opacity: 0.94;
-}
-.dots {
-  gap: 4px;
-}
-.dots i {
-  width: 5px;
-  height: 5px;
-  border-radius: 4px;
-  background: #ffe5d662;
-  transition:
-    width 0.34s,
-    background 0.32s;
-}
-.dots .on {
-  background: var(--paper);
-  width: 15px;
+  flex: 1;
+  text-align: center;
+  font: italic 14px Georgia, serif;
 }
 .actions {
+  display: flex;
   width: 100%;
-  justify-content: space-between;
-  font-size: 14px;
+  gap: 10px;
+  padding: 3px 4px 7px;
+  font-size: clamp(13px, 3.65vw, 16px);
+  font-weight: bold;
 }
 .actions button {
-  border-radius: 32px;
-  min-width: 44px;
+  min-height: 48px;
+  border-radius: 28px;
+  transition: transform .18s ease;
 }
-nav button[aria-pressed="true"],
-.wide-zoom {
-  display: none;
-}
+.actions button:active { transform: scale(.96); }
+.wide-zoom { display: none; }
+nav { flex: 1.5; }
 nav button {
-  padding: 0 4px;
-  gap: 2px;
-  letter-spacing: -0.03em;
+  border: 1px solid #f6e5d9bb;
+  background: #f6e5d912;
+  width: 100%;
+  gap: 4px;
+  letter-spacing: -.04em;
 }
 .actions > .reserve {
-  padding: 0 14px;
+  flex: 1;
+  padding: 0 12px;
   color: var(--ink);
   background: var(--paper);
   gap: 4px;
-  font-weight: bold;
 }
-.reading {
-  --dock: 98px;
+@media (max-width: 380px) {
+  .hintline { font-size: 13px; }
+  .noel-context button { width: 40px; }
+  .actions { gap: 6px; padding-inline: 0; }
 }
-.reading .hintline {
-  display: none;
+@media (max-width: 354px) {
+  .hintline { display: none; }
+  .home-link { margin-right: auto; }
 }
-@media (max-width: 368px) {
-  .actions {
-    font-size: 12px;
-  }
-  .actions > .reserve {
-    padding: 0 10px;
-  }
-  .reserve svg {
-    display: none;
-  }
-  .dock {
-    padding-inline: 3px;
-  }
+@media (min-height: 600px) {
+  .rail { touch-action: pinch-zoom; }
 }
 @media (min-width: 740px) and (min-aspect-ratio: 9/10) {
   main {
@@ -364,16 +337,16 @@ nav button {
     border-radius: 25px;
   }
   nav,
-  .zoom-button,
-  .dots {
+  .zoom-button {
     display: none;
   }
   .actions {
     justify-content: center;
     gap: 14px;
   }
+  .actions > .reserve { flex: none; min-width: 220px; }
   .hintline {
-    font-size: 14px;
+    font-size: 16px;
   }
   section .glint {
     animation: sheen 1.8s 0.6s ease both;
@@ -445,7 +418,8 @@ nav button {
   width: min(100vw, 480px);
 }
 .booking .inside {
-  padding: 42px 18px 22px;
+  --edge: clamp(14px, 5vw, 22px);
+  padding: 28px 18px 14px;
   line-height: 1.45;
 }
 .kicker {
@@ -461,22 +435,19 @@ nav button {
   margin: 10px 0;
 }
 .booking p {
-  font-size: 14px;
+  font-size: 13px;
   text-align: center;
-  margin: 15px auto;
+  margin: 9px auto;
 }
 .counter,
 .total,
 .step,
-.contacts,
-.contacts a,
 .primary {
   display: flex;
   align-items: center;
 }
 .counter,
-.total,
-.contacts {
+.total {
   justify-content: space-between;
 }
 .counter {
@@ -492,7 +463,7 @@ nav button {
   gap: 6px;
 }
 .step output {
-  min-width: 22px;
+  min-width: 24px;
   text-align: center;
 }
 fieldset {
@@ -511,14 +482,56 @@ input {
   accent-color: var(--ink);
   margin: 0 8px 0 0;
 }
-.total {
-  border-block: 1px solid var(--rule);
-  padding: 10px 0;
+.booking { border-radius: 18px; }
+.booking fieldset { margin: 8px 0; min-width: 0; gap: 0; }
+.booking .handover {
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  border-top: 1px solid var(--rule);
 }
-.send {
-  display: grid;
-  gap: 8px;
+.handover legend { padding: 6px; margin: auto; }
+.handover label {
+  border-radius: 10px;
+  border: 1px solid var(--rule);
+  padding: 7px 2px;
+  cursor: pointer;
+  text-align: center;
 }
+.handover label:has(:checked) { background: #fff6; border-color: var(--ink); }
+.handover small { display: block; }
+.booking .details { gap: 6px; margin-top: 14px; }
+.details input {
+  width: 100%;
+  height: 44px;
+  border-radius: 8px;
+  background: #ffffff70;
+  padding: 8px 12px;
+  border: 1px solid var(--rule);
+  color: var(--ink);
+  font-size: 16px;
+  display: block;
+  margin-top: 2px;
+}
+.booking [role=alert] { font-weight: bold; color: #861723; }
+.booking .total {
+  border-top: 1px solid var(--rule);
+  padding: 10px 0 2px;
+  gap: 6px;
+  background: var(--paper);
+  position: sticky;
+  bottom: 0;
+}
+.total strong { font-size: 20px; display: block; white-space: nowrap; }
+.booking .primary { border-radius: 24px; min-height: 48px; font-size: 14px; }
+@media (max-width: 360px) {
+  .booking .inside { padding-inline: 10px; }
+  .booking h2 { font-size: 26px; }
+  .counter strong { font-size: 16px; }
+  .booking .primary { padding-inline: 10px; font-size: 13px; }
+}
+.receipt { text-align: center; padding: 16px 0; }
+.receipt svg.lucide { width: 34px; height: 34px; }
+.receipt .primary { width: 100%; margin-top: 20px; }
 .primary {
   min-height: 44px;
   padding: 0 14px;
@@ -528,21 +541,6 @@ input {
   color: var(--paper);
   border: 1px solid var(--ink);
   border-radius: 4px;
-}
-.outline {
-  color: inherit;
-  background: transparent;
-}
-.contacts {
-  font-size: 13px;
-  margin-top: 18px;
-}
-.contacts a {
-  gap: 5px;
-}
-textarea {
-  width: 100%;
-  height: 100px;
 }
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -606,7 +604,7 @@ textarea {
   .dock {
     position: sticky;
     bottom: 0;
-    height: calc(98px + env(safe-area-inset-bottom));
+    height: calc(var(--dock) + env(safe-area-inset-bottom));
     padding-bottom: env(safe-area-inset-bottom);
     background: #320c10f2;
     border-radius: 12px 12px 0 0;

@@ -224,7 +224,7 @@ export default function App() {
     setIsCheckoutOpen(false);
     setIsSelectionOpen(false);
     setIsConfirmationOpen(true);
-    // Le récapitulatif est parti sur WhatsApp : on vide la sélection
+    // Le serveur a enregistré la commande et renvoyé sa référence.
     setCartItems([]);
   };
 

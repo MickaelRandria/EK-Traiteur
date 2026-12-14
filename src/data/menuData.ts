@@ -1,4 +1,4 @@
-import { MenuItem, CategoryType } from '../types';
+import type { MenuItem, CategoryType } from '../types';
 
 /**
  * Catalogue officiel des créations artisanales Ena's Kitchen (Bordeaux)

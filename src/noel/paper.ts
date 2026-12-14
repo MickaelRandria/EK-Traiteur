@@ -168,7 +168,7 @@ export function bindPaper(
     const duration =
       reduced.matches || wide.matches
         ? 0
-        : Math.max(140, Math.abs(to - from) * (light ? 390 : 580));
+        : Math.max(130, Math.abs(to - from) * (light ? 310 : 440));
     const start = performance.now();
     if (commit && from === 0) rustle();
     const tick = (now: number) => {
@@ -194,7 +194,8 @@ export function bindPaper(
     tick(start);
   }
   function turn(next: number, done?: () => void) {
-    if (settling || drag) return;
+    if (settling) return;
+    if (drag) reset();
     if (next === side || wide.matches) {
       done?.();
       return;
@@ -209,29 +210,28 @@ export function bindPaper(
     pointer = e.pointerId;
     x = e.clientX;
     y = e.clientY;
-    startTime = performance.now();
+    startTime = e.timeStamp;
     const r = rail.getBoundingClientRect();
     grab = (y - r.top) / r.height;
     unlockSound();
   }
+  const distance = (e: PointerEvent) => (x - e.clientX) * (side ? -1 : 1);
   function move(e: PointerEvent) {
     if (e.pointerId !== pointer || settling) return;
-    const dx = (x - e.clientX) * (side ? -1 : 1);
+    const dx = distance(e);
     if (!drag) {
-      if (
-        Math.abs(e.clientY - y) > 10 &&
-        Math.abs(e.clientY - y) > Math.abs(dx)
-      ) {
+      const dy = Math.abs(e.clientY - y);
+      if (dy > 20 && dy > Math.abs(dx) * 1.5) {
         pointer = -1;
         return;
       }
-      if (dx < 7) return;
+      if (dx < 9 || dx < dy) return;
       drag = true;
       ignore = true;
       rail.setPointerCapture(pointer);
       rustle();
     }
-    progress = T.MathUtils.clamp(dx / rail.clientWidth, 0, 1);
+    progress = T.MathUtils.clamp(dx / (rail.clientWidth * 0.8), 0, 1);
     if (!raf)
       raf = requestAnimationFrame(() => {
         raf = 0;
@@ -242,12 +242,14 @@ export function bindPaper(
     if (e.type === "lostpointercapture" && e.target !== rail) return;
     if (e.pointerId !== pointer) return;
     pointer = -1;
-    if (drag)
-      settle(
-        e.type === "pointerup" &&
-          (progress > 0.42 ||
-            (progress > 0.12 && performance.now() - startTime < 290)),
-      );
+    // A quick flick may finish between two frames. Use the actual release point.
+    const dx = distance(e);
+    const threshold = Math.min(48, rail.clientWidth * 0.13);
+    const commit = e.type === "pointerup" &&
+      (drag || dx > Math.abs(e.clientY - y)) &&
+      (dx >= threshold || (dx >= 22 && e.timeStamp - startTime <= 300));
+    if (commit) ignore = true;
+    if (drag || commit) settle(commit);
   }
   function click(e: MouseEvent) {
     if (settling || (ignore && e.detail)) {

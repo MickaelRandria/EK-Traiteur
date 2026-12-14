@@ -11,6 +11,7 @@ export default defineConfig(() => {
         input: {
           atelier: path.resolve(__dirname, 'index.html'),
           noel: path.resolve(__dirname, 'noel.html'),
+          ena: path.resolve(__dirname, 'ena.html'),
         },
       },
     },

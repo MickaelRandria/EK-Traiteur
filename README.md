@@ -17,22 +17,27 @@ npm run lint    # vérification TypeScript
 
 ### Bûches de Noël 2026
 
-La bannière sous le logo et l’entrée « Bûches de Noël » du menu ouvrent `/noel.html`. Le lien « Accueil » revient à la carte traiteur. La réservation des bûches suit les modalités indiquées par Ena sur la carte, par SMS ou Instagram. Elle est indépendante du panier traiteur.
+La bannière sous le logo et l’entrée « Bûches de Noël » du menu ouvrent `/noel.html`. Le lien « Accueil » revient à la carte traiteur. Le bouton « Voir les croquis » ou un balayage horizontal tourne la page. Les réservations de Noël sont indépendantes du panier traiteur.
 
 La page utilise les deux JPEG originaux dans `src/noel/assets`. Les fichiers de la V3 intégrée sont dans `src/noel`. Vite compile cette page séparément pour réserver le chargement du module 3D à la collection de Noël. Le service worker met les deux pages en cache.
 
-Après compilation, lancer `npm run preview -- --host 127.0.0.1 --port 3002`, puis `npm run verify:noel` dans un second terminal. La vérification couvre les deux entrées, la manipulation d’une couche, le retour avec panier conservé et la réservation hors ligne. Elle ne transmet aucun message.
+Après compilation, lancer `npm run preview -- --host 127.0.0.1 --port 3002`, puis `npm run verify:noel` dans un second terminal. La vérification couvre les deux entrées, la manipulation d’une couche, le retour avec panier conservé et l’ouverture du formulaire hors ligne. Elle ne transmet aucun message.
 
-### Carte traiteur
+### Envoi et gestion des réservations
 
-Il n'y a pas de backend : à la validation, l'app ouvre WhatsApp avec le récapitulatif complet de la commande
-pré-rempli. La commande n'est transmise que lorsque le client envoie ce message.
+Les deux formulaires envoient directement les demandes à `/api/reservations`. Une connexion est nécessaire pour les enregistrer. Le serveur vérifie les renseignements et recalcule les prix. Le panier est vidé seulement après réception d’une référence. Le retrait et la livraison de Noël concernent le 24 décembre 2026. La clôture est le 21 à minuit, heure de Paris, à la fin de la journée.
+
+Ouvrir `/ena.html` et entrer le code privé. Actualiser pour récupérer les nouvelles commandes. Les filtres séparent Noël et le traiteur. Le décompte des bûches tient compte des demandes confirmées. Appeler le client avant de changer l’état. Le site ne prélève aucun paiement et n’envoie aucune notification. Le bouton de suppression efface la demande et les coordonnées après confirmation. Supprimer les données qui ne sont plus utiles et se déconnecter après usage.
+
+La fonction Vercel utilise un store Blob privé connecté par `BLOB_READ_WRITE_TOKEN` et un petit registre JSON avec écritures conditionnelles. Le code est généré aléatoirement (18 octets encodés en base64url). Seule son empreinte SHA-256 hexadécimale est à configurer dans `ENA_ADMIN_SHA256` en production. Pour changer le code, remplacer cette empreinte et redéployer. Garder les secrets hors du dépôt et des variables VITE_.
+
+Après compilation, `npm run verify:reservations` teste les deux parcours avec le serveur de prévisualisation local sur le port 3002 et des données en mémoire. La prévisualisation Vite seule ne sert pas la fonction Vercel.
 
 ## Où modifier quoi
 
 - **Catalogue, prix, photos** : `src/data/menuData.ts` (photos dans `public/products/`).
   Une création avec `priceDisplay: 'Sur devis'` n'a ni prix ni minimum de 20 pièces.
-- **Numéro WhatsApp, délai minimum avant l'événement, minimum de pièces** : constantes en haut de `src/utils/order.ts`.
+- **Délai minimum avant l'événement, minimum de pièces** : constantes en haut de `src/utils/order.ts`.
 - **Filtres de régime** : `DIET_FILTERS` dans `src/data/menuData.ts`. Un filtre (ou une catégorie) n'est affiché
   que si au moins une création y correspond.
 
@@ -58,8 +63,7 @@ npm run verify:atelier
 ```
 
 Le script vérifie le parcours de réception sur quatre tailles d’écran, puis les catégories,
-favoris et filtres. Les captures sont dans `output/atelier/`. Le récapitulatif WhatsApp est
-intercepté dans le navigateur de test : aucun message n’est envoyé.
+favoris et filtres. Les captures sont dans `output/atelier/`. Le test intercepte la demande avant l’envoi.
 
 Pour vérifier le fonctionnement hors ligne après compilation :
 

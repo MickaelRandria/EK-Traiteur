@@ -11,10 +11,12 @@
     "lint": "tsc --noEmit",
     "verify:atelier": "node scripts/verify-atelier.cjs",
     "verify:pwa": "node scripts/verify-pwa.cjs",
-    "verify:noel": "node scripts/verify-noel.cjs"
+    "verify:noel": "node scripts/verify-noel.cjs",
+    "verify:reservations": "node scripts/verify-reservations.mjs"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.1.14",
+    "@vercel/blob": "^2.9.0",
     "@vitejs/plugin-react": "^5.0.4",
     "lucide-react": "^0.546.0",
     "motion": "^12.23.24",

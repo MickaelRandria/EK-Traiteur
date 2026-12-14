@@ -1,16 +1,13 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { MessageCircle } from 'lucide-react';
+import { useReservation } from '../hooks/useReservation';
 import { CartItem, EventPlan, OrderSubmission } from '../types';
 import { usePersistentState } from '../hooks/usePersistentState';
 import {
-  buildOrderMessage,
   describeEvent,
   formatPrice,
-  generateOrderNumber,
   getItemsBelowMinimum,
   getMinEventDate,
-  getWhatsAppUrl,
   MIN_LEAD_DAYS,
   MIN_PIECES_PER_VARIETY,
 } from '../utils/order';
@@ -56,15 +53,15 @@ export const OrderCheckoutModal: React.FC<OrderCheckoutModalProps> = ({
   const [eventDate, setEventDate] = useState('');
   const [deliveryType, setDeliveryType] = useState<'delivery' | 'pickup'>('delivery');
   const [notes, setNotes] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const { submit, pending, error, setError } = useReservation();
 
   const minDate = getMinEventDate();
   const updateCustomer = (field: keyof CustomerDetails) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setCustomer((prev) => ({ ...prev, [field]: e.target.value }));
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
+    setError('');
 
     if (cartItems.length === 0) {
       setError('Votre sélection est vide.');
@@ -79,8 +76,16 @@ export const OrderCheckoutModal: React.FC<OrderCheckoutModalProps> = ({
       return;
     }
 
+    const orderNumber = await submit({
+      kind: 'traiteur', name: customer.name, phone: customer.phone, email: customer.email,
+      date: eventDate, delivery: deliveryType === 'delivery',
+      address: deliveryType === 'delivery' ? customer.address : '', notes, event,
+      items: cartItems.map(({item, quantity}) => ({id: item.id, quantity})),
+    });
+    if (!orderNumber) return;
+
     const newOrder: OrderSubmission = {
-      orderNumber: generateOrderNumber(),
+      orderNumber,
       customerName: customer.name.trim(),
       customerEmail: customer.email.trim() || undefined,
       customerPhone: customer.phone.trim(),
@@ -101,8 +106,6 @@ export const OrderCheckoutModal: React.FC<OrderCheckoutModalProps> = ({
       }),
     };
 
-    // Ouverture synchrone (dans le geste utilisateur) pour éviter le blocage des pop-ups
-    window.open(getWhatsAppUrl(buildOrderMessage(newOrder)), '_blank', 'noopener,noreferrer');
     setNotes('');
     setEventDate('');
     onOrderConfirmed(newOrder);
@@ -111,7 +114,7 @@ export const OrderCheckoutModal: React.FC<OrderCheckoutModalProps> = ({
   return (
     <Page
       open={isOpen}
-      onClose={onClose}
+      onClose={() => { if (!pending) onClose(); }}
       label="Finaliser ma commande"
       topLabel="Les derniers détails · 03 / 03"
       step={3}
@@ -128,17 +131,16 @@ export const OrderCheckoutModal: React.FC<OrderCheckoutModalProps> = ({
               {error}
             </motion.p>
           )}
-          <button type="submit" form="checkout-form" className="btn-primary w-full">
-            <MessageCircle className="w-4 h-4" strokeWidth={1.4} />
-            Envoyer sur WhatsApp
+          <button type="submit" form="checkout-form" disabled={pending} className="btn-primary w-full">
+            {pending ? 'Envoi en cours…' : 'Envoyer ma commande'}
           </button>
           <p className="text-[11px] text-muted text-center">
-            Le récapitulatif s'ouvre dans WhatsApp : envoyez-le pour transmettre votre commande.
+            Ena utilisera vos coordonnées pour vous confirmer les disponibilités et le tarif.
           </p>
         </div>
       }
     >
-      <form id="checkout-form" onSubmit={handleSubmit} className="px-6 pt-4 pb-6 flex flex-col gap-7" noValidate={false}>
+      <form id="checkout-form" inert={pending} onSubmit={handleSubmit} className="px-6 pt-4 pb-6 flex flex-col gap-7" noValidate={false}>
         <motion.div {...stagger(0)} className="flex flex-col gap-1">
           <span className="eyebrow mb-3">À nous de préparer la suite</span>
           <h1 className="font-serif font-medium text-[42px] tracking-[-0.03em] leading-[1.05]">Votre moment<br /><em>prend forme.</em></h1>
@@ -236,9 +238,9 @@ export const OrderCheckoutModal: React.FC<OrderCheckoutModalProps> = ({
           </motion.div>
 
           <div>
-            <label htmlFor="checkout-notes" className="field-label">Précisions (allergies, horaires…)</label>
+            <label htmlFor="checkout-notes" className="field-label">Précisions (horaires, organisation…)</label>
             <textarea
-              id="checkout-notes"
+              id="checkout-notes" maxLength={800}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               rows={2}
