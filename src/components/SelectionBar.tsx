@@ -8,6 +8,7 @@ import { sheetSpring } from './ui/motion';
 interface SelectionBarProps {
   visible: boolean;
   pieces: number;
+  hasQuote: boolean;
   total: number;
   /** Pièces conseillées pour la réception composée, si elle existe */
   recommended: number | null;
@@ -16,7 +17,7 @@ interface SelectionBarProps {
 }
 
 /** Barre « Ma sélection » qui monte dès que la sélection n'est plus vide */
-export const SelectionBar: React.FC<SelectionBarProps> = ({ visible, pieces, total, recommended, guests, onOpen }) => {
+export const SelectionBar: React.FC<SelectionBarProps> = ({ visible, pieces, hasQuote, total, recommended, guests, onOpen }) => {
   const progress = recommended ? Math.min(1, pieces / recommended) : 0;
 
   return (
@@ -34,7 +35,7 @@ export const SelectionBar: React.FC<SelectionBarProps> = ({ visible, pieces, tot
             onClick={onOpen}
             className="pointer-events-auto relative w-full max-w-lg min-h-[72px] bg-sage text-ivory rounded-[6px] flex items-center justify-between px-5 py-3 overflow-hidden shadow-[0_14px_40px_rgba(35,38,31,0.22)] group"
           >
-            {recommended && (
+            {!!pieces && recommended && (
               <motion.span
                 className="absolute left-0 top-0 h-[2px] bg-[#C9B98F] origin-left w-full"
                 initial={{ scaleX: 0 }}
@@ -46,13 +47,16 @@ export const SelectionBar: React.FC<SelectionBarProps> = ({ visible, pieces, tot
             <span className="flex flex-col items-start gap-0.5">
               <span className="text-[10px] tracking-[0.16em] uppercase text-[#D3DCCB]">Votre réception{guests ? ` · ${guests} invités` : ''}</span>
               <span className="text-sm font-normal">
-                <AnimatedNumber value={pieces} />
-                {recommended ? ` / ${recommended}` : ''} pièces ·{' '}
-                <AnimatedNumber value={total} format={formatPrice} />
+                {pieces === 0 ? 'Sur devis' : <>
+                  <AnimatedNumber value={pieces} />
+                  {recommended ? ` / ${recommended}` : ''} pièces ·{' '}
+                  <AnimatedNumber value={total} format={formatPrice} />
+                  {hasQuote && ' + devis'}
+                </>}
               </span>
             </span>
             <span className="flex items-center gap-2 text-[13px] tracking-[0.06em]">
-              Découvrir
+              Voir
               <ArrowRight className="w-4 h-4 transition-transform duration-300 group-hover:translate-x-1" strokeWidth={1.4} />
             </span>
           </button>

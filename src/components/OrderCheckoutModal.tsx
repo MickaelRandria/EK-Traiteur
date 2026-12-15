@@ -2,12 +2,12 @@ import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import { useReservation } from '../hooks/useReservation';
 import { CartItem, EventPlan, OrderSubmission } from '../types';
-import { usePersistentState } from '../hooks/usePersistentState';
 import {
   describeEvent,
   formatPrice,
   getItemsBelowMinimum,
   getMinEventDate,
+  isQuoteItem,
   MIN_LEAD_DAYS,
   MIN_PIECES_PER_VARIETY,
 } from '../utils/order';
@@ -21,10 +21,10 @@ interface OrderCheckoutModalProps {
   totalPieces: number;
   totalPrice: number;
   event: EventPlan | null;
+  onSending: (busy: boolean) => void;
   onOrderConfirmed: (order: OrderSubmission) => void;
 }
 
-/** Coordonnées mémorisées sur l'appareil pour pré-remplir la prochaine commande */
 interface CustomerDetails {
   name: string;
   email: string;
@@ -48,8 +48,11 @@ export const OrderCheckoutModal: React.FC<OrderCheckoutModalProps> = ({
   totalPrice,
   event,
   onOrderConfirmed,
+  onSending,
 }) => {
-  const [customer, setCustomer] = usePersistentState<CustomerDetails>('ek_customer', EMPTY_CUSTOMER);
+  const [customer, setCustomer] = useState<CustomerDetails>(EMPTY_CUSTOMER);
+  const hasQuote = cartItems.some(({item}) => isQuoteItem(item));
+  const onlyQuote = hasQuote && totalPieces === 0;
   const [eventDate, setEventDate] = useState('');
   const [deliveryType, setDeliveryType] = useState<'delivery' | 'pickup'>('delivery');
   const [notes, setNotes] = useState('');
@@ -76,12 +79,15 @@ export const OrderCheckoutModal: React.FC<OrderCheckoutModalProps> = ({
       return;
     }
 
+    if (pending) return;
+    onSending(true);
     const orderNumber = await submit({
       kind: 'traiteur', name: customer.name, phone: customer.phone, email: customer.email,
       date: eventDate, delivery: deliveryType === 'delivery',
       address: deliveryType === 'delivery' ? customer.address : '', notes, event,
       items: cartItems.map(({item, quantity}) => ({id: item.id, quantity})),
     });
+    onSending(false);
     if (!orderNumber) return;
 
     const newOrder: OrderSubmission = {
@@ -106,6 +112,7 @@ export const OrderCheckoutModal: React.FC<OrderCheckoutModalProps> = ({
       }),
     };
 
+    setCustomer(EMPTY_CUSTOMER);
     setNotes('');
     setEventDate('');
     onOrderConfirmed(newOrder);
@@ -116,8 +123,8 @@ export const OrderCheckoutModal: React.FC<OrderCheckoutModalProps> = ({
       open={isOpen}
       onClose={() => { if (!pending) onClose(); }}
       label="Finaliser ma commande"
-      topLabel="Les derniers détails · 03 / 03"
-      step={3}
+      topLabel={event ? 'Les derniers détails · 03 / 03' : 'Les derniers détails'}
+      step={event ? 3 : undefined}
       zIndex={50}
       footer={
         <div className="flex flex-col gap-3">
@@ -132,9 +139,9 @@ export const OrderCheckoutModal: React.FC<OrderCheckoutModalProps> = ({
             </motion.p>
           )}
           <button type="submit" form="checkout-form" disabled={pending} className="btn-primary w-full">
-            {pending ? 'Envoi en cours…' : 'Envoyer ma commande'}
+            {pending ? 'Envoi en cours…' : onlyQuote ? 'Demander un devis' : 'Envoyer ma commande'}
           </button>
-          <p className="text-[11px] text-muted text-center">
+          <p className="text-xs text-muted text-center">
             Ena utilisera vos coordonnées pour vous confirmer les disponibilités et le tarif.
           </p>
         </div>
@@ -143,22 +150,23 @@ export const OrderCheckoutModal: React.FC<OrderCheckoutModalProps> = ({
       <form id="checkout-form" inert={pending} onSubmit={handleSubmit} className="px-6 pt-4 pb-6 flex flex-col gap-7" noValidate={false}>
         <motion.div {...stagger(0)} className="flex flex-col gap-1">
           <span className="eyebrow mb-3">À nous de préparer la suite</span>
-          <h1 className="font-serif font-medium text-[42px] tracking-[-0.03em] leading-[1.05]">Votre moment<br /><em>prend forme.</em></h1>
+          <h1 className="font-serif font-medium text-[42px] tracking-[-0.03em] leading-[1.05]">{onlyQuote ? 'Votre devis' : 'Votre demande'}</h1>
           <p className="text-[13px] text-muted">
             {event ? `${describeEvent(event)} · ` : ''}
-            {totalPieces} pièces · {formatPrice(totalPrice)}
+            {onlyQuote ? 'Création sur mesure' : `${totalPieces} pièces · ${formatPrice(totalPrice)}${hasQuote ? ' + devis' : ''}`}
           </p>
         </motion.div>
 
         <motion.div {...stagger(1)} className="flex flex-col gap-5">
           <div>
             <label htmlFor="checkout-name" className="field-label">Nom complet ou société</label>
-            <input id="checkout-name" type="text" required autoComplete="name" value={customer.name} onChange={updateCustomer('name')} placeholder="Prénom Nom" className="field" />
+            <input id="checkout-name" name="name" type="text" minLength={2} maxLength={100} required autoComplete="name" value={customer.name} onChange={updateCustomer('name')} placeholder="Prénom Nom" className="field" />
           </div>
           <div>
             <label htmlFor="checkout-phone" className="field-label">Téléphone</label>
             <input
               id="checkout-phone"
+              name="phone"
               type="tel"
               required
               autoComplete="tel"
@@ -172,9 +180,9 @@ export const OrderCheckoutModal: React.FC<OrderCheckoutModalProps> = ({
           </div>
           <div>
             <label htmlFor="checkout-email" className="field-label">
-              E-mail <span className="text-[#A19D90]">(facultatif)</span>
+              E-mail <span className="text-muted">(facultatif)</span>
             </label>
-            <input id="checkout-email" type="email" autoComplete="email" value={customer.email} onChange={updateCustomer('email')} placeholder="vous@exemple.fr" className="field" />
+            <input id="checkout-email" type="email" maxLength={254} autoComplete="email" value={customer.email} onChange={updateCustomer('email')} placeholder="vous@exemple.fr" className="field" />
           </div>
         </motion.div>
 
@@ -188,7 +196,7 @@ export const OrderCheckoutModal: React.FC<OrderCheckoutModalProps> = ({
 
           <div role="radiogroup" aria-label="Service souhaité" className="grid grid-cols-2 gap-2">
             {([
-              ['delivery', 'Livraison', 'Bordeaux & CUB'],
+              ['delivery', 'Livraison', 'Bordeaux et alentours'],
               ['pickup', 'Retrait', "À l'atelier"],
             ] as const).map(([value, label, hint]) => {
               const active = deliveryType === value;
@@ -225,7 +233,7 @@ export const OrderCheckoutModal: React.FC<OrderCheckoutModalProps> = ({
           >
             <label htmlFor="checkout-address" className="field-label">Adresse de livraison</label>
             <input
-              id="checkout-address"
+              id="checkout-address" minLength={6} maxLength={250}
               type="text"
               required={deliveryType === 'delivery'}
               disabled={deliveryType !== 'delivery'}

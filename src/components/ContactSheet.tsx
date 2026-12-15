@@ -1,6 +1,8 @@
 import React from 'react';
 import { motion } from 'motion/react';
 import { ArrowUpRight } from 'lucide-react';
+import { ChristmasLink } from './ChristmasBanner';
+import { MIN_LEAD_DAYS } from '../utils/order';
 import { Sheet } from './ui/Sheet';
 import { EASE_OUT } from './ui/motion';
 
@@ -27,13 +29,14 @@ const CHANNELS = [
 
 const INFOS = [
   { title: 'Zone de livraison', text: 'Bordeaux Métropole, Mérignac, Pessac, Talence, Le Bouscat, Rive Droite et Gironde.' },
-  { title: 'Délai de commande', text: 'Idéalement 48 h à 72 h à l’avance pour garantir des produits frais.' },
+  { title: 'Commandes traiteur', text: `Au moins ${MIN_LEAD_DAYS} jours avant votre événement. Ena vous recontacte pour confirmer votre demande.` },
   { title: 'Hygiène & chaîne du froid', text: 'Livraison en caissons isothermes réfrigérés, conformes aux normes HACCP.' },
 ];
 
 export const ContactSheet: React.FC<ContactSheetProps> = ({ open, onClose }) => (
   <Sheet open={open} onClose={onClose} title="Nous contacter" eyebrow="Ena's Kitchen">
-    <p className="text-sm text-ink-soft leading-relaxed mb-5">
+    <ChristmasLink />
+    <p className="text-sm text-ink-soft leading-relaxed my-5">
       Cocktails dînatoires, réceptions privées, mariages et séminaires à Bordeaux et en Gironde.
     </p>
     <div className="flex flex-col border-t border-line">

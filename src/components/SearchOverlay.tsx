@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Search, X } from 'lucide-react';
+import { ChristmasContext, ChristmasLink } from './ChristmasBanner';
+import { recipes } from '../noel/recipes';
 import { MenuItem } from '../types';
 import { presentationFor } from '../data/productPresentation';
 import { formatPrice, isQuoteItem } from '../utils/order';
@@ -27,14 +29,23 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ open, onClose, ite
     if (!open) setQuery('');
   }, [open]);
 
-  const q = normalize(query.trim());
+  const q = normalize(query.trim()).replace(/[’']/g, ' ');
+  const words = q.split(/\s+/);
+  const matches = (values: string[]) => {
+    const haystack = normalize(values.join(' ')).replace(/[’']/g, ' ');
+    return words.every(word => haystack.includes(word));
+  };
+  const christmas = React.useContext(ChristmasContext);
+  const festive = christmas ? recipes.flatMap((recipe, index) =>
+    matches(['bûches de Noël 2026', recipe.name, ...recipe.flavours, ...recipe.layers.map(layer => layer.title)])
+      ? [{ recipe, index }] : []
+  ) : [];
   const results = q
     ? items.filter((item) =>
-        [item.name, item.description, item.categoryLabel, ...(item.ingredients ?? [])].some((text) =>
-          normalize(text).includes(q)
-        )
+        matches([item.name, presentationFor(item).title, item.description, item.categoryLabel, ...(item.ingredients ?? [])])
       )
     : items;
+  const count = results.length + festive.length;
 
   return (
     <AnimatePresence>
@@ -51,8 +62,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ open, onClose, ite
           transition={{ duration: 0.35 }}
         >
           <div className="max-w-xl mx-auto px-6 pt-6 pb-10">
-            <span className="eyebrow">Explorez la collection</span>
-            <h1 className="font-serif text-[42px] tracking-[-0.03em] leading-tight mt-4 mb-6">Votre prochaine <em>envie.</em></h1>
+            <h1 className="font-serif text-[36px] leading-tight mb-4">Rechercher</h1>
             <div className="flex items-center gap-3 border-b border-ink pb-3">
               <Search className="w-5 h-5 shrink-0" strokeWidth={1.2} />
               <motion.input
@@ -63,7 +73,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ open, onClose, ite
                 autoFocus
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Poulet, verrine, sucré…"
+                placeholder={christmas ? "Bûche, poire, bao…" : "Poulet, verrine, sucré…"}
                 aria-label="Rechercher"
                 className="flex-1 min-w-0 bg-transparent outline-none font-serif text-[25px] placeholder:text-muted"
               />
@@ -72,11 +82,19 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ open, onClose, ite
               </button>
             </div>
 
-            <p className="eyebrow mt-6 mb-2">
-              {results.length} création{results.length > 1 ? 's' : ''}
+            <p className="eyebrow mt-6 mb-2" role="status">
+              {count} création{count > 1 ? 's' : ''}
             </p>
-            {results.length === 0 ? (
-              <p className="py-10 text-center text-sm text-muted">Aucune création ne correspond à « {query} ».</p>
+            {festive.length > 0 && (
+              <div className="grid gap-2 my-3">
+                {festive.map(({recipe, index}) => (
+                  <ChristmasLink key={recipe.name} index={index} title={recipe.name}
+                    detail={'Bûche · ' + recipe.flavours.join(', ')} />
+                ))}
+              </div>
+            )}
+            {count === 0 ? (
+              <p className="py-10 text-center text-sm text-muted break-words">Aucune création ne correspond à « {query} ».</p>
             ) : (
               <ul>
                 <AnimatePresence mode="popLayout">

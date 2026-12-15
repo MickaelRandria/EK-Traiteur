@@ -11,6 +11,7 @@ import {
   isQuoteItem,
   MIN_PIECES_PER_VARIETY,
 } from '../utils/order';
+import { ChristmasLink } from './ChristmasBanner';
 import { Page } from './ui/Page';
 import { AnimatedNumber } from './ui/AnimatedNumber';
 import { LivingTray } from './LivingTray';
@@ -49,6 +50,7 @@ export const SelectionPage: React.FC<SelectionPageProps> = ({
 }) => {
   const suggestionImage = useRef<HTMLImageElement>(null);
   const belowMinimum = getItemsBelowMinimum(cartItems);
+  const hasQuote = cartItems.some(({item}) => isQuoteItem(item));
   const canContinue = cartItems.length > 0 && belowMinimum.length === 0;
   const hasSweet = cartItems.some((entry) => entry.item.isSweet);
   const missing = recommended ? Math.max(0, recommended - pieces) : 0;
@@ -82,11 +84,12 @@ export const SelectionPage: React.FC<SelectionPageProps> = ({
               </p>
             )}
             <div className="flex items-baseline justify-between">
-              <span className="text-[13px] text-muted">Total estimé TTC</span>
-              <AnimatedNumber value={total} format={formatPrice} className="font-serif text-[30px] leading-none" />
+              <span className="text-[13px] text-muted">{pieces > 0 && hasQuote ? 'Estimation hors devis' : 'Total estimé TTC'}</span>
+              {pieces === 0 && hasQuote ? <strong>Sur devis</strong> :
+                <AnimatedNumber value={total} format={formatPrice} className="font-serif text-[30px] leading-none" />}
             </div>
             <button type="button" onClick={onCheckout} disabled={!canContinue} className="btn-primary w-full group">
-              Préparer ma demande
+              {hasQuote && pieces === 0 ? 'Continuer vers le devis' : 'Finaliser ma demande'}
               <ArrowRight className="w-4 h-4 transition-transform duration-300 group-hover:translate-x-1" strokeWidth={1.4} />
             </button>
           </div>
@@ -112,18 +115,20 @@ export const SelectionPage: React.FC<SelectionPageProps> = ({
           ) : null}
         </motion.div>
 
-        <div className="reception-summary">
+        {cartItems.length === 0 && <div className="mt-5"><ChristmasLink /></div>}
+
+        {pieces > 0 && <div className="reception-summary">
           <span className="eyebrow">Les beaux moments se préparent ici</span>
           <div className="reception-metrics">
             <div><strong>{event?.guests ?? '—'}</strong><span>invités</span></div>
             <div><strong>{pieces}</strong><span>pièces choisies</span></div>
-            <div><strong>{cartItems.length}</strong><span>créations</span></div>
+            <div><strong>{cartItems.length}</strong><span>{cartItems.length === 1 ? 'création' : 'créations'}</span></div>
           </div>
-        </div>
+        </div>}
 
-        {cartItems.length > 0 && <LivingTray cartItems={cartItems} pieces={pieces} recommended={recommended} />}
+        {pieces > 0 && <LivingTray cartItems={cartItems} pieces={pieces} recommended={recommended} />}
 
-        {recommended ? (
+        {cartItems.length > 0 && pieces === 0 ? null : recommended ? (
           <motion.div
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
@@ -179,12 +184,12 @@ export const SelectionPage: React.FC<SelectionPageProps> = ({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.4 }}
-            className="py-14 flex flex-col items-center gap-3 text-center"
+            className="py-7 flex flex-col items-center gap-3 text-center"
           >
-            <p className="font-serif text-[28px]">Tout commence par une envie.</p>
+            <p className="font-serif text-[28px]">Votre sélection est vide.</p>
             <p className="text-sm text-muted max-w-[260px]">Parcourez la carte et choisissez vos créations, à partir de 20 pièces.</p>
             <button type="button" onClick={onBrowse} className="btn-outline mt-3">
-              Découvrir la carte
+              Voir la carte traiteur
             </button>
           </motion.div>
         ) : (
@@ -261,7 +266,7 @@ export const SelectionPage: React.FC<SelectionPageProps> = ({
         )}
 
         <AnimatePresence>
-          {cartItems.length > 0 && suggestion && (
+          {pieces > 0 && suggestion && (
             <motion.div
               key={suggestion.id}
               layout
@@ -285,6 +290,9 @@ export const SelectionPage: React.FC<SelectionPageProps> = ({
             </motion.div>
           )}
         </AnimatePresence>
+        {cartItems.length > 0 && <button className="text-link self-start" type="button" onClick={onBrowse}>
+          Continuer ma sélection <ArrowRight size={16} />
+        </button>}
       </div>
     </Page>
   );

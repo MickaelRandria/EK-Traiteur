@@ -36,7 +36,7 @@ async function main() {
       const page = await context.newPage();
       page.on('pageerror', error => errors.push(error.message));
       await page.goto(url, { waitUntil: 'networkidle' });
-      await page.locator('.hero-product').waitFor();
+      await page.locator('.christmas-banner, .hero-product').waitFor();
       await page.evaluate(() => document.fonts.ready);
       await settle(page);
       assert.equal(await page.locator('.collection-product').count(), 6);
@@ -73,7 +73,7 @@ async function main() {
       await selection.getByText('15', { exact: true }).waitFor();
       await settle(page);
       await page.screenshot({ path: path.join(output, `reception-${viewport.width}.png`) });
-      await selection.getByRole('button', { name: 'Préparer ma demande' }).click();
+      await selection.getByRole('button', { name: 'Finaliser ma demande' }).click();
       const checkout = page.getByRole('dialog', { name: 'Finaliser ma commande' });
       await checkout.getByLabel('Nom complet ou société').fill('Test Atelier');
       await checkout.getByLabel('Téléphone', { exact: true }).fill('0612345678');

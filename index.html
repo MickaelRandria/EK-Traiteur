@@ -1,52 +1,6 @@
 <!doctype html>
 <html lang="fr">
   <head>
-    <!-- Prevent getter-only fetch property exceptions in sandboxed iframe environments -->
-    <script>
-      (function() {
-        try {
-          var target = window;
-          while (target) {
-            var desc = Object.getOwnPropertyDescriptor(target, 'fetch');
-            if (desc) {
-              if (desc.get && !desc.set) {
-                var currentFetch = window.fetch;
-                try {
-                  Object.defineProperty(target, 'fetch', {
-                    get: function() { return currentFetch; },
-                    set: function(val) { currentFetch = val; },
-                    configurable: true,
-                    enumerable: true
-                  });
-                } catch (err) {
-                  try {
-                    Object.defineProperty(window, 'fetch', {
-                      get: function() { return currentFetch; },
-                      set: function(val) { currentFetch = val; },
-                      configurable: true,
-                      enumerable: true
-                    });
-                  } catch (e2) {}
-                }
-              }
-              break;
-            }
-            target = Object.getPrototypeOf(target);
-          }
-        } catch (e) {}
-
-        // Global safety net for getter-only property assignments in iframe
-        window.addEventListener('error', function(event) {
-          if (event && event.message && event.message.indexOf('fetch') !== -1 && event.message.indexOf('getter') !== -1) {
-            event.preventDefault();
-            if (typeof event.stopImmediatePropagation === 'function') {
-              event.stopImmediatePropagation();
-            }
-            return true;
-          }
-        });
-      })();
-    </script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#F8F5EF" />
@@ -57,15 +11,12 @@
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <title>Ena's Kitchen - EK Traiteur</title>
-    <meta name="description" content="L’art de recevoir avec Ena’s Kitchen. Pièces cocktail faites maison, plateaux à partager et douceurs sur mesure pour vos réceptions à Bordeaux." />
-    <meta property="og:title" content="Ena's Kitchen - EK Traiteur" />
-    <meta property="og:description" content="De petites créations. De grands moments à partager. Composez votre réception avec les créations artisanales Ena’s Kitchen à Bordeaux." />
+    <title>Ena’s Kitchen · Traiteur à Bordeaux</title>
+    <meta name="description" content="Bûches de Noël, pièces cocktail et créations sur mesure à Bordeaux. Découvrez la carte d’Ena’s Kitchen et envoyez votre demande en ligne." />
+    <meta property="og:title" content="Ena’s Kitchen · Traiteur à Bordeaux" />
+    <meta property="og:description" content="Découvrez les créations de saison et la carte traiteur d’Ena’s Kitchen à Bordeaux. Réservation en ligne, retrait ou livraison." />
     <meta property="og:type" content="website" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+    <meta name="twitter:card" content="summary" />
   </head>
   <body class="bg-ivory text-ink antialiased">
     <div id="root"></div>

@@ -5,7 +5,7 @@ import { MenuItem, CartItem, CategoryType, EventPlan, OrderSubmission } from './
 import { MENU_DATA, DIET_FILTERS, DietFilter } from './data/menuData';
 export { MENU_DATA };
 import { Header } from './components/Header';
-import { ChristmasBanner } from './components/ChristmasBanner';
+import { ChristmasBanner, ChristmasContext, useChristmasCampaign } from './components/ChristmasBanner';
 import { Hero } from './components/Hero';
 import { BaoStory } from './components/BaoStory';
 import { MenuGrid } from './components/MenuGrid';
@@ -49,11 +49,22 @@ interface Flyer {
 const findMenuItem = (id: string) => MENU_DATA.find((item) => item.id === id);
 
 const scrollToMenu = () => {
-  document.getElementById('carte')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  document.getElementById('carte')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
 };
 
 export default function App() {
-  const showSplash = useSplash();
+  const christmas = useChristmasCampaign();
+  const showSplash = useSplash() && !christmas;
+  const [pastChristmas, setPastChristmas] = useState(false);
+  useEffect(() => {
+    const hero = document.querySelector('.christmas-banner');
+    if (!christmas || !hero) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      setPastChristmas(!entry.isIntersecting && entry.boundingClientRect.top < 0);
+    }, { rootMargin: '-102px 0px 0px' });
+    observer.observe(hero);
+    return () => observer.disconnect();
+  }, [christmas]);
   const heroDelay = showSplash ? SPLASH_DURATION + 0.15 : 0.15;
 
   // Filtres de la carte
@@ -92,6 +103,7 @@ export default function App() {
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [detail, setDetail] = useState<{ item: MenuItem; shared: boolean } | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
+  const [sending, setSending] = useState(false);
   const [lastOrder, setLastOrder] = useState<OrderSubmission | null>(null);
 
   // Retours visuels
@@ -105,8 +117,12 @@ export default function App() {
     if (selectedCategory !== 'all') list = list.filter((item) => item.category === selectedCategory);
     const diet = DIET_FILTERS.find((d) => d.id === dietFilter);
     if (diet) list = list.filter(diet.matches);
-    if (sortBy === 'price-asc') list = [...list].sort((a, b) => a.price - b.price);
-    else if (sortBy === 'price-desc') list = [...list].sort((a, b) => b.price - a.price);
+    if (sortBy !== 'featured') {
+      const direction = sortBy === 'price-asc' ? 1 : -1;
+      list = [...list].sort((a, b) =>
+        Number(isQuoteItem(a)) - Number(isQuoteItem(b)) || direction * (a.price - b.price)
+      );
+    }
     return list;
   }, [selectedCategory, dietFilter, sortBy]);
 
@@ -214,7 +230,7 @@ export default function App() {
     setEventPlan(plan);
     haptic('tap');
     setIsComposerOpen(false);
-    showToast(`Réception enregistrée : environ ${getRecommendedPieces(plan)} pièces conseillées`);
+    if (!isSelectionOpen) showToast(`${getRecommendedPieces(plan)} pièces conseillées`);
     if (!isSelectionOpen) setTimeout(scrollToMenu, 450);
   };
 
@@ -231,8 +247,8 @@ export default function App() {
   // Touche Échap : ferme l'écran du dessus
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      if (isConfirmationOpen) setIsConfirmationOpen(false);
+      if (e.key !== 'Escape' || sending) return;
+      if (isConfirmationOpen) { setIsConfirmationOpen(false); setLastOrder(null); }
       else if (isComposerOpen) setIsComposerOpen(false);
       else if (isCheckoutOpen) setIsCheckoutOpen(false);
       else if (isDetailOpen) setIsDetailOpen(false);
@@ -246,6 +262,7 @@ export default function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    sending,
     isConfirmationOpen,
     isComposerOpen,
     isCheckoutOpen,
@@ -258,27 +275,33 @@ export default function App() {
     isSelectionOpen,
   ]);
 
+  const panelOpen = isSelectionOpen || isCheckoutOpen || isDetailOpen || isMenuOpen ||
+    isSearchOpen || isFilterOpen || isFavoritesOpen || isContactOpen || isComposerOpen || isConfirmationOpen;
+
   return (
     <MotionConfig reducedMotion="user">
+      <ChristmasContext.Provider value={christmas}>
       <LayoutGroup>
         <SplashIntro show={showSplash} />
         <OfflineIndicator />
 
-        <a href="#carte" className="skip-link">Aller aux créations</a>
-        <div className="atelier-shell min-h-screen bg-ivory relative flex flex-col">
+        <div inert={panelOpen} className={`atelier-shell min-h-screen bg-ivory relative flex flex-col ${christmas ? 'holiday' : ''}`}>
+          <a href="#carte" className="skip-link">Aller aux créations</a>
           <Header
             onOpenMenu={() => setIsMenuOpen(true)}
             onOpenSearch={() => setIsSearchOpen(true)}
             onOpenSelection={() => setIsSelectionOpen(true)}
             selectionCount={totalPieces || cartItems.length}
+            quoteOnly={cartItems.length > 0 && !totalPieces}
+            shortcut={christmas && pastChristmas}
             onBrowse={scrollToMenu}
             bagRef={bagRef}
           />
 
-          <ChristmasBanner />
-          <PWAInstallButton variant="banner" />
+          {!christmas && <PWAInstallButton variant="banner" />}
 
-          <main className="flex-1 pb-32">
+          <main className={cartItems.length > 0 ? 'flex-1 pb-28' : 'flex-1'}>
+            {christmas ? <ChristmasBanner onBrowse={scrollToMenu} /> : <>
             <Hero
               delay={heroDelay}
               onCompose={() => setIsComposerOpen(true)}
@@ -293,7 +316,11 @@ export default function App() {
               }}
             />
 
+            </>}
+
             <MenuGrid
+              onCompose={() => setIsComposerOpen(true)}
+              eventSummary={eventPlan ? describeEvent(eventPlan) : null}
               items={filteredItems}
               selectedCategory={selectedCategory}
               onSelectCategory={setSelectedCategory}
@@ -312,7 +339,8 @@ export default function App() {
         </div>
 
         <SelectionBar
-          visible={cartItems.length > 0 && !isSelectionOpen && !isCheckoutOpen && !isDetailOpen}
+          visible={cartItems.length > 0 && (!christmas || pastChristmas) && !panelOpen}
+          hasQuote={cartItems.some(entry => isQuoteItem(entry.item))}
           pieces={totalPieces}
           total={totalPrice}
           recommended={recommended}
@@ -351,6 +379,7 @@ export default function App() {
           totalPrice={totalPrice}
           event={eventPlan}
           onOrderConfirmed={handleOrderConfirmed}
+          onSending={setSending}
         />
 
         <OrderConfirmationModal
@@ -358,7 +387,7 @@ export default function App() {
           order={lastOrder}
           onClose={() => {
             setIsConfirmationOpen(false);
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
           }}
         />
 
@@ -460,7 +489,7 @@ export default function App() {
         </div>
 
         {/* Notification */}
-        <div className="fixed top-3 left-0 right-0 z-[90] flex justify-center px-14 pointer-events-none">
+        <div className="fixed top-3 left-0 right-0 z-[90] flex justify-center px-10 pointer-events-none">
           <AnimatePresence>
             {toastMessage && (
               <motion.div
@@ -473,12 +502,13 @@ export default function App() {
                 className="bg-ink text-ivory text-[13px] px-4 py-2.5 rounded-full shadow-2xl flex items-center gap-2 max-w-full"
               >
                 <Check className="w-4 h-4 text-[#C9B98F] shrink-0" strokeWidth={1.6} />
-                <span className="truncate">{toastMessage}</span>
+                <span className="text-center leading-snug">{toastMessage}</span>
               </motion.div>
             )}
           </AnimatePresence>
         </div>
       </LayoutGroup>
+      </ChristmasContext.Provider>
     </MotionConfig>
   );
 }

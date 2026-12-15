@@ -21,6 +21,9 @@ async function main() {
         hasTouch: true, isMobile: mobile, reducedMotion: 'reduce', locale: 'fr-FR'
       });
       const p = await ctx.newPage();
+      await p.addInitScript(() => {
+        Date.now = () => Date.parse('2026-12-15T12:00:00+01:00') + performance.now();
+      });
       p.setDefaultTimeout(9000);
       p.on('pageerror', error => errors.push(error.message));
       await p.addInitScript(() => {
@@ -49,7 +52,7 @@ async function main() {
       await shot('coupe');
       await p.locator('.close').tap();
       await p.locator('.home-link').tap();
-      await p.locator('.hero-product').waitFor();
+      await p.locator('.christmas-banner').waitFor();
       assert.equal(await p.evaluate(() => localStorage.getItem('ek_cart')),cart);
       await p.getByRole('button', {name:'Menu',exact:true}).tap();
       const access = p.getByRole('dialog').getByRole('link',{name:'Bûches de Noël'});

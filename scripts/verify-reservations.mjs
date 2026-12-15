@@ -57,6 +57,7 @@ try {
     const res=await handle(new Request(req.url(), {method:req.method(),headers:req.headers(),body:req.postData()}),read,write,now);
     await route.fulfill({status:res.status,contentType:"application/json",body:await res.text()});
   });
+  await page.addInitScript(baseTime => { Date.now = () => baseTime + performance.now(); }, now);
   await page.goto(base+"/noel.html");
   await page.waitForTimeout(1000);
   const cdp=await page.context().newCDPSession(page);

@@ -17,7 +17,9 @@ npm run lint    # vérification TypeScript
 
 ### Bûches de Noël 2026
 
-La bannière sous le logo et l’entrée « Bûches de Noël » du menu ouvrent `/noel.html`. Le lien « Accueil » revient à la carte traiteur. Le bouton « Voir les croquis » ou un balayage horizontal tourne la page. Les réservations de Noël sont indépendantes du panier traiteur.
+Pendant l’ouverture des commandes, l’accueil présente les trois bûches. Le bouton principal, la recherche, le menu, le panier vide et la fiche contact ouvrent `/noel.html`. Le catalogue traiteur reste accessible sous le visuel de Noël et un raccourci permet de revenir à la carte des bûches. À la clôture définie dans `src/reservations.ts`, l’accueil traiteur reprend sa place. La sélection traiteur reste disponible après consultation de la carte de Noël.
+
+Pour vérifier les deux périodes et les raccourcis sur cinq tailles d’écran, lancer `npm run verify:campaign` avec le serveur de prévisualisation actif. Le test utilise des dates simulées et ne passe aucune commande.
 
 La page utilise les deux JPEG originaux dans `src/noel/assets`. Les fichiers de la V3 intégrée sont dans `src/noel`. Vite compile cette page séparément pour réserver le chargement du module 3D à la collection de Noël. Le service worker met les deux pages en cache.
 
@@ -25,7 +27,7 @@ Après compilation, lancer `npm run preview -- --host 127.0.0.1 --port 3002`, pu
 
 ### Envoi et gestion des réservations
 
-Les deux formulaires envoient directement les demandes à `/api/reservations`. Une connexion est nécessaire pour les enregistrer. Le serveur vérifie les renseignements et recalcule les prix. Le panier est vidé seulement après réception d’une référence. Le retrait et la livraison de Noël concernent le 24 décembre 2026. La clôture est le 21 à minuit, heure de Paris, à la fin de la journée.
+Les deux formulaires envoient directement les demandes à `/api/reservations`. Une connexion est nécessaire pour les enregistrer. Le serveur vérifie les renseignements et recalcule les prix. Le panier est vidé seulement après réception d’une référence. Le retrait et la livraison de Noël concernent le 24 décembre 2026. Les commandes ferment le 22 décembre à 0 h, heure de Paris.
 
 Ouvrir `/ena.html` et entrer le code privé. Actualiser pour récupérer les nouvelles commandes. Les filtres séparent Noël et le traiteur. Le décompte des bûches tient compte des demandes confirmées. Appeler le client avant de changer l’état. Le site ne prélève aucun paiement et n’envoie aucune notification. Le bouton de suppression efface la demande et les coordonnées après confirmation. Supprimer les données qui ne sont plus utiles et se déconnecter après usage.
 
@@ -41,7 +43,7 @@ Après compilation, `npm run verify:reservations` teste les deux parcours avec l
 - **Filtres de régime** : `DIET_FILTERS` dans `src/data/menuData.ts`. Un filtre (ou une catégorie) n'est affiché
   que si au moins une création y correspond.
 
-Le panier, les favoris et les coordonnées du client sont mémorisés sur l'appareil (localStorage).
+Le panier, les favoris et la composition de la réception sont mémorisés sur l’appareil. Les coordonnées saisies dans le formulaire restent en mémoire pendant la saisie et le formulaire se vide après enregistrement de la demande.
 
 ## Direction artistique — Atelier culinaire
 

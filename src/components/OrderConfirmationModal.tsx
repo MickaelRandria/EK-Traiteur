@@ -2,6 +2,7 @@ import React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { OrderSubmission } from '../types';
 import { describeEvent, formatEventDate, formatPrice, isQuoteItem } from '../utils/order';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
 import { EASE_OUT } from './ui/motion';
 
@@ -19,6 +20,8 @@ const reveal = (delay: number) => ({
 
 export const OrderConfirmationModal: React.FC<OrderConfirmationModalProps> = ({ isOpen, order, onClose }) => {
   useLockBodyScroll(isOpen);
+  const dialogRef = React.useRef<HTMLDivElement>(null);
+  useDialogFocus(isOpen, dialogRef);
 
   const hasQuoteItems = order?.items.some((entry) => isQuoteItem(entry.item)) ?? false;
   const firstName = order?.customerName.split(' ')[0] ?? '';
@@ -28,6 +31,7 @@ export const OrderConfirmationModal: React.FC<OrderConfirmationModalProps> = ({ 
     <AnimatePresence>
       {isOpen && order && (
         <motion.div
+          ref={dialogRef}
           id="order-confirmation-modal"
           role="dialog"
           aria-modal="true"
@@ -76,8 +80,9 @@ export const OrderConfirmationModal: React.FC<OrderConfirmationModalProps> = ({ 
                 <Row key={item.id} label={quantity + ' ×'}>{item.name}{isQuoteItem(item) && ' · sur devis'}</Row>
               ))}
               <Row label="Sélection">
-                {order.totalPieces} pièces · {formatPrice(order.totalPrice)}
-                {hasQuoteItems ? ' + devis' : ''}
+                {order.totalPieces > 0
+                  ? `${order.totalPieces} pièces · ${formatPrice(order.totalPrice)}${hasQuoteItems ? ' + devis' : ''}`
+                  : 'Sur devis'}
               </Row>
             </motion.div>
 
@@ -96,6 +101,6 @@ export const OrderConfirmationModal: React.FC<OrderConfirmationModalProps> = ({ 
 const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
   <div className="flex justify-between gap-4 py-3 text-sm">
     <span className="text-muted shrink-0">{label}</span>
-    <span className="text-right">{children}</span>
+    <span className="text-right min-w-0 break-words">{children}</span>
   </div>
 );
