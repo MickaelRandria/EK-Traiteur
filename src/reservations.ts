@@ -11,6 +11,22 @@ export const secondPrice = 36;
 export const freeDeliveryFrom = 3;
 
 export const countCakes = (counts: number[]) => counts.reduce((a, b) => a + b, 0);
+
+// Stock du 24 décembre : 15 bûches, tous parfums et tous clients confondus.
+// Une demande à confirmer ou confirmée garde ses bûches ; annulée ou supprimée, elle les libère.
+export const maxCakes = 15;
+export const lowStockFrom = 9;
+export const cakesIn = (order: Pick<Order, "items">) => order.items.reduce((n, i) => n + i.quantity, 0);
+export const cakesHeld = (orders: Pick<Order, "kind" | "status" | "items">[]) =>
+  orders.reduce((n, o) => o.kind === "noel" && o.status !== "cancelled" ? n + cakesIn(o) : n, 0);
+export const remainingCakes = (orders: Pick<Order, "kind" | "status" | "items">[]) =>
+  Math.max(0, maxCakes - cakesHeld(orders));
+export const soldOutMessage = `Les ${maxCakes} bûches de Noël sont toutes réservées.`;
+export const fewLeftMessage = (left: number) => `Il ne reste que ${left} bûche${left > 1 ? "s" : ""}.`;
+
+// Le 24 décembre est réservé aux bûches : pas de commande traiteur ce jour-là.
+export const closedCateringDates = ["2026-12-24"];
+export const closedCateringMessage = "Le 24 décembre est réservé aux bûches de Noël. Choisissez une autre date.";
 export const deliveryCost = (count: number) => count && count < freeDeliveryFrom ? deliveryFee : 0;
 
 export function price(counts: number[], delivery: boolean) {

@@ -28,7 +28,7 @@ const CHANNELS = [
 ];
 
 const INFOS = [
-  { title: 'Zone de livraison', text: 'Bordeaux Métropole, Mérignac, Pessac, Talence, Le Bouscat, Rive Droite et Gironde.' },
+  { title: 'Zone de livraison', text: 'Bordeaux Métropole : Bordeaux, Mérignac, Pessac, Talence, Le Bouscat, Rive Droite…' },
   { title: 'Commandes traiteur', text: `Au moins ${MIN_LEAD_DAYS} jours avant votre événement. Ena vous recontacte pour confirmer votre demande.` },
   { title: 'Hygiène & chaîne du froid', text: 'Livraison en caissons isothermes réfrigérés, conformes aux normes HACCP.' },
 ];

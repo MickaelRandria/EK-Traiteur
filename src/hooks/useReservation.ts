@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import type { EventPlan } from "../types";
+import { setRemainingCakes } from "./useRemainingCakes";
 
 type Submission = {
   name: string;
@@ -46,6 +47,7 @@ export function useReservation() {
       });
       const result = await response.json();
       if (!response.ok || !result.reference) {
+        if (Number.isInteger(result.remaining)) setRemainingCakes(result.remaining);
         setError(result.error || "Envoi indisponible. Réessayez dans un instant.");
         return;
       }
