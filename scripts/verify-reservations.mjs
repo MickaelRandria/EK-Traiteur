@@ -188,13 +188,15 @@ try {
   assert.equal(await page.locator("form .step").count(), 3);
   await page.screenshot({path:"output/complet.png"});
   rows = before;
+  rows[1] = {...rows[1], interests:["galette"]}; // réponse de l’ancien sondage
   await page.goto(base+"/ena.html");
   await page.locator("input").fill(key);
   await page.locator("form button").tap();
   await page.locator("article").first().waitFor();
   assert.equal(await page.locator("article").count(),2);
-  assert.match(await page.locator(".wishes").innerText(), /Saint-Valentin : 0 · Pâques : 1 · Fête des mères : 0 · Anniversaires : 0/);
-  assert.match(await page.locator("article").first().innerText(), /Avis : Pâques/);
+  assert.match(await page.locator(".wishes").innerText(), /Saint-Valentin : 0 · Pâques : 1 · Fête des mères : 0 · Anniversaires : 0 · Galette \(ancien sondage\) : 1/);
+  assert.match(await page.locator("article").first().innerText(), /Avis pour la suite : Pâques/);
+  assert.match(await page.locator("main").innerText(), /Avis pour la suite : Galette \(ancien sondage\)/);
   assert.match(await page.locator(".stock").innerText(), /0 sur 15 bûches acceptées[\s\S]*15 restantes sur le site · 1 en attente de réponse/);
   await page.locator("article select").first().selectOption("confirmed");
   await page.locator("aside").first().waitFor();
