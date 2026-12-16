@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { LockKeyhole, LogOut, Phone, RefreshCw, Trash2 } from "lucide-react";
 import { cakesWith, formatPhone, interestLabels, maxCakes, normalizePhone, statuses, type Order } from "../reservations";
 import { formatEventDate, formatPrice } from "../utils/order";
+import { statEvents, type StatEvent, type Stats } from "../stats";
 import "./style.css";
 
 const categories = { all: "Toutes", noel: "Bûches de Noël", traiteur: "Traiteur" };
@@ -15,6 +16,46 @@ const REFRESH = 60_000;
 const byPriority = (a: Order, b: Order) =>
   Number(b.status === "pending") - Number(a.status === "pending") || b.created - a.created;
 
+const dayLabel = (day: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" })
+  .format(new Date(day + "T12:00:00Z"));
+const percent = (part: number, whole: number) => whole ? Math.round(part / whole * 100) + " %" : "–";
+
+// Onglet « Données » : compteurs maison, totaux par jour, sans aucune donnée de visiteur.
+function Data({ stats, wishes, error }: { stats?: Stats; wishes: readonly (readonly [string, number])[]; error: string }) {
+  if (error) return <p role="alert">{error}</p>;
+  if (!stats) return <p role="status">Chargement des données…</p>;
+  const days = Object.keys(stats.days).sort().reverse();
+  const total = (event: StatEvent) => days.reduce((n, d) => n + (stats.days[d][event] ?? 0), 0);
+  const today = days[0];
+  const arrivals = total("qr") + total("insta") + total("wa") + total("carte");
+  const shown: StatEvent[] = ["qr", "insta", "carte", "accueil", "formulaire", "demande"];
+  return <div className="data">
+    <section className="stock" aria-label="Scans du QR code">
+      <div><b>{total("qr")}</b> scan{total("qr") > 1 ? "s" : ""} du QR code</div>
+      <div>dont <b>{today ? stats.days[today].qr ?? 0 : 0}</b> aujourd’hui · comptés depuis le {dayLabel(stats.since)}</div>
+    </section>
+    <div className="figures">
+      {shown.map(e => <div key={e}><b>{total(e)}</b><span>{statEvents[e]}</span></div>)}
+    </div>
+    <aside>
+      <b>Parcours sur la carte de Noël</b>
+      <div>{arrivals} arrivée{arrivals > 1 ? "s" : ""} → {total("formulaire")} formulaire{total("formulaire") > 1 ? "s" : ""} ouvert{total("formulaire") > 1 ? "s" : ""} ({percent(total("formulaire"), arrivals)})
+        → {total("demande")} demande{total("demande") > 1 ? "s" : ""} ({percent(total("demande"), total("formulaire"))} des formulaires)</div>
+    </aside>
+    {wishes.some(([, n]) => n) && <aside className="wishes">
+      <b>Sondage · prochaine occasion</b>
+      <div>{wishes.map(([label, n]) => label + " : " + n).join(" · ")}</div>
+    </aside>}
+    {!!days.length && <table>
+      <thead><tr><th>Jour</th><th>QR</th><th>Insta</th><th>Carte</th><th>Formul.</th><th>Demandes</th></tr></thead>
+      <tbody>{days.slice(0, 14).map(d => <tr key={d}><td>{dayLabel(d)}</td>
+        {(["qr", "insta", "carte", "formulaire", "demande"] as StatEvent[]).map(e => <td key={e}>{stats.days[d][e] ?? 0}</td>)}</tr>)}</tbody>
+    </table>}
+    <p className="info">Un même visiteur est compté à chaque visite : rien ne permet de le reconnaître (ni cookie, ni identifiant).
+      Les scans d’avant la mise en place se lisent dans Vercel, onglet Analytics, ligne /qr.</p>
+  </div>;
+}
+
 function Inbox() {
   const [key, setKey] = useState("");
   const [orders, setOrders] = useState<Order[]>([]);
@@ -25,6 +66,9 @@ function Inbox() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [updated, setUpdated] = useState<number>();
+  const [view, setView] = useState<"orders" | "data">("orders");
+  const [stats, setStats] = useState<Stats>();
+  const [statsError, setStatsError] = useState("");
   const running = useRef(false);
   const seen = useRef<Set<string>>(undefined);
 
@@ -37,6 +81,8 @@ function Inbox() {
     setCategory("all");
     setMessage("");
     setUpdated(undefined);
+    setView("orders");
+    setStats(undefined);
     seen.current = undefined;
   }
 
@@ -78,6 +124,21 @@ function Inbox() {
       setBusy(false);
     }
   }
+
+  async function loadStats(code: string) {
+    setStatsError("");
+    try {
+      const response = await fetch("/api/stats", { cache: "no-store", signal: AbortSignal.timeout(20000),
+        headers: { Authorization: "Bearer " + code } });
+      const result = await response.json();
+      if (response.status === 401) logout();
+      if (!response.ok || typeof result.days !== "object") setStatsError(result.error || "Données indisponibles.");
+      else setStats(result);
+    } catch {
+      setStatsError("Impossible de charger les données. Réessayez en ligne.");
+    }
+  }
+  useEffect(() => { if (key && view === "data") void loadStats(key); }, [key, view, updated]);
 
   // Une fois connecté : actualiser chaque minute quand la page est visible, et au retour sur la page.
   useEffect(() => {
@@ -143,9 +204,14 @@ function Inbox() {
       {error && <p role="alert">{error}</p>}
     </form> : <>
       <div className="heading">
-        <h1>Réservations</h1>
+        <h1>{view === "data" ? "Données" : "Réservations"}</h1>
         <button disabled={busy} onClick={() => load(key)} aria-label="Actualiser"><RefreshCw /></button>
       </div>
+      <nav className="views">
+        <button aria-pressed={view === "orders"} onClick={() => setView("orders")}>Réservations</button>
+        <button aria-pressed={view === "data"} onClick={() => setView("data")}>Données</button>
+      </nav>
+      {view === "data" ? <Data stats={stats} wishes={wishes} error={statsError} /> : <>
       <section className="stock" aria-label="Bûches du 24 décembre">
         <div><b>{accepted}</b> sur {maxCakes} bûches acceptées</div>
         <div>{left >= 0 ? <>{left} restante{left > 1 ? "s" : ""} sur le site</> : <>{-left} de plus que prévu</>} · <b>{waiting}</b> en attente de réponse</div>
@@ -210,6 +276,7 @@ function Inbox() {
           </div>
         </article>)}
       </div>
+      </>}
     </>}
   </main>;
 }

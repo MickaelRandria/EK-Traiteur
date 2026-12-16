@@ -11,6 +11,15 @@ await mkdir("output", {recursive: true});
 await build({entryPoints:["api/reservations.ts"], bundle:true, platform:"node", format:"esm",
   packages:"external", outfile:"output/test-api.mjs"});
 const { handle } = await import("../output/test-api.mjs");
+await build({entryPoints:["api/stats.ts"], bundle:true, platform:"node", format:"esm",
+  packages:"external", outfile:"output/test-stats.mjs"});
+const stats = await import("../output/test-stats.mjs");
+let statsData, statsVersion = 0;
+const statsRead = async () => ({stats: structuredClone(statsData), etag: statsData ? String(statsVersion) : undefined});
+const statsWrite = async (data, etag) => { assert.equal(etag, statsData ? String(statsVersion) : undefined); statsVersion++; statsData = data; };
+const statsRequest = (method, body, admin=false, extra={}) => stats.handle(new Request("https://example.test/api/stats", {
+  method, headers:{"content-type":"application/json", authorization: admin ? "Bearer " + key : "", ...extra},
+  body: method === "POST" ? JSON.stringify(body) : undefined}), statsRead, statsWrite, now);
 let rows = [], version = 0;
 const read = async () => ({orders: structuredClone(rows), etag:String(version)});
 const write = async (orders, etag) => { assert.equal(etag, String(version++)); rows = orders; };
@@ -119,6 +128,16 @@ rows = saved;
 console.log("API: auth, validation, cutoff, price, retries, status, deletion OK");
 console.log("Prix: 40 € la bûche sans remise, livraison offerte dès 3, limites OK");
 console.log("Envies: mauvaise référence ou requestId refusés, valeurs contrôlées OK");
+// Compteurs de l’onglet « Données » : publics en écriture (un nom d’événement), privés en lecture.
+assert.equal((await statsRequest("GET")).status, 401);
+for (const event of ["qr","qr","formulaire"]) assert.equal((await statsRequest("POST",{event})).status, 200);
+assert.equal((await statsRequest("POST",{event:"pirate"})).status, 400);
+assert.equal((await statsRequest("POST",{event:"qr"},false,{"sec-fetch-site":"cross-site"})).status, 403);
+let counted = await (await statsRequest("GET",undefined,true)).json();
+assert.deepEqual(counted.days["2026-12-15"], {qr:2, formulaire:1});
+assert.equal(counted.since, "2026-12-15");
+statsData = undefined;
+console.log("Données: compteurs par jour, événements contrôlés, lecture avec le code OK");
 console.log("Stock: seules les demandes acceptées comptent, rien n’est bloqué à 15, annulation, traiteur le 24 OK");
 
 const chrome = "C:/Program Files/Google/Chrome/Application/chrome.exe";
@@ -129,6 +148,11 @@ try {
   page.setDefaultTimeout(7500);
   const base = process.env.ATELIER_URL || "http://127.0.0.1:3002";
   if(!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(base)) throw Error("Local test only");
+  await page.route("**/api/stats",async route=>{
+    const req=route.request();
+    const res=await stats.handle(new Request(req.url(), {method:req.method(),headers:req.headers(),body:req.postData()}),statsRead,statsWrite,now);
+    await route.fulfill({status:res.status,contentType:"application/json",body:await res.text()});
+  });
   await page.route("**/api/reservations*",async route=>{
     const req=route.request();
     const res=await handle(new Request(req.url(), {method:req.method(),headers:req.headers(),body:req.postData()}),read,write,now);
@@ -218,4 +242,33 @@ try {
   console.log("Tap, delivery, receipt, admin sign-in, filters and quantities OK");
   console.log("Demandes: compteur sur 15, à confirmer en premier, actualisation automatique OK");
   console.log("Sondage: facultatif, occasion enregistrée, total sur la page des demandes OK");
+  // Un scan du QR code sur le site en ligne (simulé) : compté sans rien faire, visible dans « Données ».
+  const live = await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,serviceWorkers:"block"});
+  const scan = await live.newPage();
+  scan.setDefaultTimeout(7500);
+  const site = "https://ek-traiteur.vercel.app";
+  await live.route(site + "/**", async route => {
+    const url = new URL(route.request().url());
+    if (url.pathname.startsWith("/_vercel/")) return route.fulfill({status:204, body:""});
+    if (url.pathname === "/api/stats") {
+      const req = route.request();
+      const res = await stats.handle(new Request(url, {method:req.method(), headers:req.headers(), body:req.postData()}), statsRead, statsWrite, now);
+      return route.fulfill({status:res.status, contentType:"application/json", body:await res.text()});
+    }
+    if (url.pathname.startsWith("/api/reservations")) return route.fulfill({status:200, contentType:"application/json", body:'{"remaining":15}'});
+    const local = ["/qr","/insta","/wa"].includes(url.pathname) ? "/noel.html" : url.pathname;
+    const res = await fetch(base + local + url.search);
+    return route.fulfill({status:res.status, headers:{"content-type":res.headers.get("content-type") || "text/html"}, body:Buffer.from(await res.arrayBuffer())});
+  });
+  await scan.goto(site + "/qr");
+  await scan.locator(".reserve").tap();
+  await scan.locator(".step").first().waitFor();
+  for (let i = 0; i < 20 && !(statsData?.days["2026-12-15"]?.formulaire); i++) await scan.waitForTimeout(100);
+  assert.deepEqual(statsData.days["2026-12-15"], {qr:1, formulaire:1});
+  await page.locator(".views button", {hasText:"Données"}).tap();
+  await page.locator(".data .stock", {hasText:"1 scan du QR code"}).waitFor();
+  assert.match(await page.locator(".data .figures").innerText(), /1\s*Formulaires de réservation ouverts/);
+  await page.screenshot({path:"output/donnees.png", fullPage:true});
+  await live.close();
+  console.log("Données: scan /qr compté automatiquement, onglet Données à jour OK");
 } finally { await browser.close(); }
