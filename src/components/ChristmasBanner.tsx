@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { ArrowDown, ArrowRight } from 'lucide-react';
-import { closingTime, deliveryFee, unitPrice } from '../reservations';
+import { closingTime, deliveryFee, freeDeliveryFrom, partPrice, parts } from '../reservations';
 import croquis from '../noel/assets/croquis.jpg';
 import './christmas-home.css';
 
@@ -95,11 +95,11 @@ export function ChristmasBanner({ onBrowse }: { onBrowse: () => void }) {
         <h1>Les bûches <em>de Noël</em></h1>
         <ChristmasCards />
         <span className="christmas-info">
-          <span className="christmas-price">{unitPrice} € pour 8 parts</span>
+          <span className="christmas-price">{partPrice} € la part · bûche de {parts} parts</span>
           <span>Réservations jusqu’au <b>21 décembre</b></span>
         </span>
         <span className="christmas-action">Voir la carte et réserver <ArrowRight size={20} strokeWidth={1.5} /></span>
-        <span className="christmas-pickup">Le 24 décembre · Retrait à Bordeaux centre<br /> ou livraison (+{deliveryFee} €)</span>
+        <span className="christmas-pickup">Le 24 décembre · Retrait avant 12 h<br /> à Bordeaux Centre ou livraison (+{deliveryFee} €, offerte dès {freeDeliveryFrom} bûches)</span>
       </a>
       <button type="button" className="catering-link" onClick={onBrowse}>Explorer la carte traiteur <ArrowDown size={16} /></button>
     </section>

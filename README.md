@@ -33,6 +33,14 @@ Ouvrir `/ena.html` et entrer le code privé. Actualiser pour récupérer les nou
 
 La fonction Vercel utilise un store Blob privé connecté par `BLOB_READ_WRITE_TOKEN` et un petit registre JSON avec écritures conditionnelles. Le code est généré aléatoirement (18 octets encodés en base64url). Seule son empreinte SHA-256 hexadécimale est à configurer dans `ENA_ADMIN_SHA256` en production. Pour changer le code, remplacer cette empreinte et redéployer. Garder les secrets hors du dépôt et des variables VITE_.
 
+#### Offre bûches et protection des commandes
+
+On communique à la part : 5 € la part, bûche de 8 parts (40 €). Offre de l’appli, dans une même commande : la 2ᵉ bûche est à −10 % (36 €), les suivantes restent à 40 €. Dès 3 bûches, la livraison (5 €) est offerte. Ces prix se règlent dans `src/reservations.ts` (`partPrice`, `secondPrice`, `freeDeliveryFrom`, `deliveryFee`).
+
+Le navigateur n’envoie que les quantités : le serveur recalcule toujours le total. Les numéros sont enregistrés sous une seule forme (+33612345678), pour que 06 12…, +33 6 12… et 0033 6 12… soient reconnus comme le même client. Dans l’espace Ena, les autres demandes du même numéro sont signalées.
+
+Un client ne peut ni modifier ni supprimer une demande : seul l’espace Ena le peut, avec le code. Le serveur accepte au plus 3 demandes par numéro en 10 minutes, 6 par connexion en une heure et 60 au total en 10 minutes. La connexion est retenue sous forme d’empreinte salée, jamais l’adresse IP en clair, et n’apparaît pas dans l’espace Ena.
+
 Après compilation, `npm run verify:reservations` teste les deux parcours avec le serveur de prévisualisation local sur le port 3002 et des données en mémoire. La prévisualisation Vite seule ne sert pas la fonction Vercel.
 
 ## Où modifier quoi

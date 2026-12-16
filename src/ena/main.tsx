@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { LockKeyhole, LogOut, Phone, RefreshCw, Trash2 } from "lucide-react";
-import { statuses, type Order } from "../reservations";
+import { formatPhone, normalizePhone, statuses, type Order } from "../reservations";
 import { formatEventDate, formatPrice } from "../utils/order";
 import "./style.css";
 
@@ -60,9 +60,21 @@ function Inbox() {
     void load(code);
   }
 
+  // Toutes les demandes d’un même numéro, quelle que soit la façon dont il a été écrit.
+  const byPhone = new Map<string, Order[]>();
+  for (const o of orders) {
+    const phone = normalizePhone(o.phone) || o.phone;
+    byPhone.set(phone, [...byPhone.get(phone) || [], o]);
+  }
+  const others = (o: Order) => (byPhone.get(normalizePhone(o.phone) || o.phone) || []).filter(x => x !== o);
+  const search = query.trim().toLowerCase();
+  // Un numéro se cherche avec ou sans espaces, en 06… comme en +33 6…
+  const digits = search.replace(/[\s.()+-]/g, "").replace(/^(0033|33|0)/, "");
+  const matches = (o: Order) => !search ||
+    [o.name, o.reference, o.date].join(" ").toLowerCase().includes(search) ||
+    (/^\d{4,}$/.test(digits) && (normalizePhone(o.phone) || o.phone).includes(digits));
   const subset = orders.filter(o => category === "all" || o.kind === category);
-  const visible = subset.filter(o => (!filter || o.status === filter) &&
-    [o.name, o.phone, o.reference, o.date].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
+  const visible = subset.filter(o => (!filter || o.status === filter) && matches(o));
   const pending = subset.filter(o => o.status === "pending").length;
   const cakes = new Map<string, number>();
   for (const o of subset) {
@@ -114,7 +126,9 @@ function Inbox() {
           </div>
           <h2>{o.name}</h2>
           <small>{o.reference} · Reçue le {received.format(o.created)}</small>
-          <a className="phone" href={"tel:" + o.phone}><Phone />{o.phone}</a>
+          <a className="phone" href={"tel:" + (normalizePhone(o.phone) || o.phone)}><Phone />{formatPhone(o.phone)}</a>
+          {others(o).length > 0 && <p className="badge repeat">
+            Même numéro : {others(o).map(x => x.reference + " (" + statuses[x.status].toLowerCase() + ")").join(", ")}</p>}
           {o.email && <div>{o.email}</div>}
           <p><b>{formatEventDate(o.date)}</b><br/>
             {o.delivery ? "Livraison · " + o.address : o.kind === "noel" ? "Retrait · Bordeaux Centre" : "Retrait · Atelier"}</p>

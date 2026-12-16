@@ -522,6 +522,9 @@ input {
   bottom: 0;
 }
 .total strong { font-size: 20px; display: block; white-space: nowrap; }
+.total small { display: block; font-size: 12px; }
+.booking .offer { font-size: 14px; margin-top: 4px; }
+.booking .note, .receipt .note { font-size: 12px; opacity: .8; }
 .booking .primary { border-radius: 24px; min-height: 48px; font-size: 14px; }
 @media (max-width: 360px) {
   .booking .inside { padding-inline: 10px; }

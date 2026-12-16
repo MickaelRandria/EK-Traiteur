@@ -12,13 +12,16 @@ type Submission = {
       items: { id: string; quantity: number }[] }
 );
 
+/** Réponse du serveur. Pour les bûches, le total recalculé par le serveur fait foi. */
+export type Receipt = { reference: string; total?: number };
+
 export function useReservation() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const busy = useRef(false);
   const last = useRef({ payload: "", id: "" });
 
-  async function submit(data: Submission): Promise<string | undefined> {
+  async function submit(data: Submission): Promise<Receipt | undefined> {
     if (busy.current) return;
     if (!navigator.onLine) {
       setError("Vous êtes hors ligne. Reconnectez-vous pour envoyer votre demande.");
@@ -47,7 +50,7 @@ export function useReservation() {
         return;
       }
       last.current = { payload: "", id: "" };
-      return result.reference;
+      return { reference: result.reference, total: result.total };
     } catch {
       setError("Réception non vérifiée. Vérifiez votre connexion et réessayez ici.");
     } finally {
