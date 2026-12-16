@@ -45,3 +45,12 @@ article strong { margin-top: auto; }
 .controls { margin-top: 16px; }
 .badge { font-size: 13px; padding: 4px 10px; border-radius: 12px; background: #eee6de; }
 .badge.repeat { background: #faebce; color: #7c4700; }
+.stock { margin: 16px 0 4px; padding: 18px 20px; border-radius: 18px; background: #531126; color: #fff; }
+.stock div:first-child { font: 26px Georgia, serif; }
+.stock b { font-weight: 700; }
+.stock div:nth-child(2) { margin-top: 2px; opacity: .85; font-size: 14px; }
+.meter { display: flex; height: 8px; margin-top: 12px; border-radius: 8px; background: #ffffff33; overflow: hidden; }
+.meter span { background: #dae8d8; }
+.meter .waiting { background: #f3c87a; }
+.count { font-weight: 600; }
+.count.pending { padding: 3px 10px; border-radius: 12px; background: #faebce; color: #7c4700; }

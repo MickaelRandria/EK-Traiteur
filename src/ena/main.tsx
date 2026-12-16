@@ -1,7 +1,7 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { LockKeyhole, LogOut, Phone, RefreshCw, Trash2 } from "lucide-react";
-import { formatPhone, normalizePhone, statuses, type Order } from "../reservations";
+import { cakesHeld, cakesIn, formatPhone, maxCakes, normalizePhone, statuses, type Order } from "../reservations";
 import { formatEventDate, formatPrice } from "../utils/order";
 import "./style.css";
 
@@ -9,6 +9,11 @@ const categories = { all: "Toutes", noel: "Bûches de Noël", traiteur: "Traiteu
 const received = new Intl.DateTimeFormat("fr-FR", {
   timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short",
 });
+const clock = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", timeStyle: "short" });
+const REFRESH = 60_000;
+// Les demandes à confirmer d’abord, puis les plus récentes.
+const byPriority = (a: Order, b: Order) =>
+  Number(b.status === "pending") - Number(a.status === "pending") || b.created - a.created;
 
 function Inbox() {
   const [key, setKey] = useState("");
@@ -19,6 +24,9 @@ function Inbox() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [updated, setUpdated] = useState<number>();
+  const running = useRef(false);
+  const seen = useRef<Set<string>>(undefined);
 
   function logout() {
     setKey("");
@@ -28,13 +36,19 @@ function Inbox() {
     setFilter("");
     setCategory("all");
     setMessage("");
+    setUpdated(undefined);
+    seen.current = undefined;
   }
 
-  async function load(code: string, method = "GET", data?: object) {
-    if (busy) return;
-    setError("");
-    setMessage("");
-    setBusy(true);
+  // auto : actualisation de fond, sans bloquer les boutons ni effacer un message.
+  async function load(code: string, method = "GET", data?: object, auto = false) {
+    if (running.current) return;
+    running.current = true;
+    if (!auto) {
+      setError("");
+      setMessage("");
+      setBusy(true);
+    }
     try {
       const response = await fetch("/api/reservations", {
         method, cache: "no-store", signal: AbortSignal.timeout(20000),
@@ -47,13 +61,37 @@ function Inbox() {
         setError(result.error || "Opération indisponible.");
         return;
       }
+      const list: Order[] = result.orders;
+      const fresh = seen.current ? list.filter(o => !seen.current!.has(o.reference)).length : 0;
+      seen.current = new Set(list.map(o => o.reference));
       setKey(code);
-      setOrders(result.orders);
-      setMessage(method === "GET" ? "Liste à jour" : "Modification enregistrée");
+      setOrders(list);
+      setUpdated(Date.now());
+      if (fresh) setMessage(fresh + (fresh > 1 ? " nouvelles demandes" : " nouvelle demande"));
+      else if (!auto) setMessage(method === "GET" ? "Liste à jour" : "Modification enregistrée");
+      if (auto) setError("");
     } catch {
-      setError("Impossible de vérifier la mise à jour. Réessayez en ligne.");
-    } finally { setBusy(false); }
+      setError(auto ? "Actualisation automatique impossible. Nouvel essai dans une minute."
+        : "Impossible de vérifier la mise à jour. Réessayez en ligne.");
+    } finally {
+      running.current = false;
+      setBusy(false);
+    }
   }
+
+  // Une fois connecté : actualiser chaque minute quand la page est visible, et au retour sur la page.
+  useEffect(() => {
+    if (!key) return;
+    const refresh = () => { if (document.visibilityState === "visible") void load(key, "GET", undefined, true); };
+    const timer = window.setInterval(refresh, REFRESH);
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [key]);
   function login(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const code = String(new FormData(e.currentTarget).get("code")).trim();
@@ -74,8 +112,11 @@ function Inbox() {
     [o.name, o.reference, o.date].join(" ").toLowerCase().includes(search) ||
     (/^\d{4,}$/.test(digits) && (normalizePhone(o.phone) || o.phone).includes(digits));
   const subset = orders.filter(o => category === "all" || o.kind === category);
-  const visible = subset.filter(o => (!filter || o.status === filter) && matches(o));
+  const visible = subset.filter(o => (!filter || o.status === filter) && matches(o)).sort(byPriority);
   const pending = subset.filter(o => o.status === "pending").length;
+  // Stock du 24 : toutes les demandes de bûches, quels que soient les filtres.
+  const held = cakesHeld(orders);
+  const heldPending = orders.reduce((n, o) => o.kind === "noel" && o.status === "pending" ? n + cakesIn(o) : n, 0);
   const cakes = new Map<string, number>();
   for (const o of subset) {
     if (o.kind === "noel" && o.status === "confirmed")
@@ -100,6 +141,14 @@ function Inbox() {
         <h1>Réservations</h1>
         <button disabled={busy} onClick={() => load(key)} aria-label="Actualiser"><RefreshCw /></button>
       </div>
+      <section className="stock" aria-label="Bûches du 24 décembre">
+        <div><b>{held}</b> sur {maxCakes} bûches réservées</div>
+        <div>dont <b>{heldPending}</b> à confirmer · {Math.max(0, maxCakes - held)} restante{maxCakes - held > 1 ? "s" : ""}</div>
+        <div className="meter" aria-hidden="true">
+          <span style={{ width: Math.min(100, (held - heldPending) / maxCakes * 100) + "%" }} />
+          <span className="waiting" style={{ width: Math.min(100, heldPending / maxCakes * 100) + "%" }} />
+        </div>
+      </section>
       <nav>{Object.entries(categories).map(([id, label]) =>
         <button key={id} aria-pressed={category === id} onClick={() => setCategory(id)}>{label}</button>)}</nav>
       <div className="toolbar">
@@ -113,7 +162,9 @@ function Inbox() {
         <b>Bûches confirmées · 24 décembre</b>
         <div>{Array.from(cakes, ([name, qty]) => qty + " × " + name).join(" · ")}</div>
       </aside>}
-      <p className="info">{pending} à confirmer · {visible.length} résultat{visible.length === 1 ? "" : "s"}</p>
+      <p className="info"><span className={pending ? "count pending" : "count"}>{pending} demande{pending > 1 ? "s" : ""} à confirmer</span>
+        {" "}· {visible.length} résultat{visible.length === 1 ? "" : "s"}
+        {updated && <> · mise à jour à {clock.format(updated)}, automatique chaque minute</>}</p>
       <p className="info">Contactez le client pour confirmer. Changer l’état ne lui envoie aucun message.</p>
       <p role="status">{busy ? "Mise à jour…" : message}</p>
       {error && <p role="alert">{error}</p>}

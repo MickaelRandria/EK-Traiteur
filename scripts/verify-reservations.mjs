@@ -186,13 +186,24 @@ try {
   await page.locator("form button").tap();
   await page.locator("article").first().waitFor();
   assert.equal(await page.locator("article").count(),2);
+  assert.match(await page.locator(".stock").innerText(), /1 sur 15 bûches réservées[\s\S]*dont 1 à confirmer · 14 restantes/);
   await page.locator("article select").first().selectOption("confirmed");
   await page.locator("aside").first().waitFor();
+  assert.match(await page.locator(".stock").innerText(), /dont 0 à confirmer/);
+  assert.match(await page.locator("article").first().innerText(), /Traiteur[\s\S]*À confirmer/); // à confirmer en premier
   assert.match(await page.locator("article").first().innerText(), /Même numéro/);
   assert.match(await page.locator("article").first().innerText(), /06 00 00 00 00/);
   await page.screenshot({path:"output/inbox.png"});
+  // Actualisation automatique : une demande arrive pendant que la page est ouverte.
+  assert.equal((await request("POST",{...cake, phone:"0612121212", counts:[0,2,0], requestId:"7c".repeat(16)})).status, 201);
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await page.getByText("1 nouvelle demande").waitFor();
+  assert.equal(await page.locator("article").count(),3);
+  assert.match(await page.locator("article").first().innerText(), /0612|06 12 12 12 12/);
+  assert.match(await page.locator(".stock").innerText(), /3 sur 15[\s\S]*dont 2 à confirmer/);
   await page.locator("nav button").last().tap();
   assert.equal(await page.locator("article").count(),1);
   assert.match(await page.locator("article").innerText(),/48,00/);
   console.log("Tap, delivery, receipt, admin sign-in, filters and quantities OK");
+  console.log("Demandes: compteur sur 15, à confirmer en premier, actualisation automatique OK");
 } finally { await browser.close(); }
