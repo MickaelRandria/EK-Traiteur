@@ -161,7 +161,7 @@ function Inbox() {
         </select>
       </div>
       {wishes.some(([, n]) => n) && <aside className="wishes">
-        <b>Envies déclarées</b>
+        <b>Sondage · prochaines éditions</b>
         <div>{wishes.map(([i, n]) => i.short + " : " + n).join(" · ")}</div>
       </aside>}
       {!!cakes.size && <aside>
@@ -187,7 +187,7 @@ function Inbox() {
           {others(o).length > 0 && <p className="badge repeat">
             Même numéro : {others(o).map(x => x.reference + " (" + statuses[x.status].toLowerCase() + ")").join(", ")}</p>}
           {!!o.interests?.length && <p className="badge wish">
-            Envie : {interestOptions.filter(i => o.interests!.includes(i.id)).map(i => i.short.toLowerCase()).join(", ")}</p>}
+            Avis : intéressé par {interestOptions.filter(i => o.interests!.includes(i.id)).map(i => i.short.toLowerCase()).join(", ")}</p>}
           {o.email && <div>{o.email}</div>}
           <p><b>{formatEventDate(o.date)}</b><br/>
             {o.delivery ? "Livraison · " + o.address : o.kind === "noel" ? "Retrait · Bordeaux Centre" : "Retrait · Atelier"}</p>

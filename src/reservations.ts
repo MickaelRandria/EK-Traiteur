@@ -51,7 +51,8 @@ export const formatPhone = (phone: string) => {
   return local ? ("0" + local).replace(/(\d{2})(?=\d)/g, "$1 ") : phone;
 };
 
-// Question facultative après une commande de bûches : aucune vente promise, aucune date.
+// Petit sondage facultatif après une commande de bûches : on recueille un avis pour de futures
+// éditions spéciales. Rien n’est ajouté à la commande, rien n’est à payer, aucune date.
 export const interestOptions = [
   { id: "galette", label: "Une galette", short: "Galette" },
   { id: "crepes", label: "Des crêpes", short: "Crêpes" },

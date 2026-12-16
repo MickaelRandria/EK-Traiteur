@@ -5,8 +5,13 @@ import { closingTime, countCakes, interestOptions, type Interest, deliveryFee, f
 import { useReservation, type Receipt } from "../hooks/useReservation";
 import { refreshRemainingCakes, useRemainingCakes } from "../hooks/useRemainingCakes";
 import { step } from "../analytics";
+import galette from "./assets/galette.png";
+import crepes from "./assets/crepes.png";
 
-// Facultatif, après la commande : rien n’est coché d’avance et ce n’est pas une commande.
+const drawings: Record<Interest, string> = { galette, crepes };
+
+// Sondage facultatif, après la commande : un simple avis pour de futures éditions spéciales.
+// Rien n’est coché d’avance, rien n’est ajouté à la commande, rien n’est à payer.
 function Interests({ reference, requestId }: { reference: string; requestId: string }) {
   const [chosen, setChosen] = useState<Interest[]>([]);
   const [sending, setSending] = useState(false);
@@ -28,23 +33,28 @@ function Interests({ reference, requestId }: { reference: string; requestId: str
       setError("Envoi impossible. Vérifiez votre connexion et réessayez.");
     } finally { setSending(false); }
   }
-  if (saved) return <p className="interests done" role="status"><Check aria-hidden="true" />C’est noté.</p>;
+  if (saved) return <p className="interests done" role="status"><Check aria-hidden="true" />Merci pour votre avis !</p>;
   return (
     <form className="interests" onSubmit={send} aria-busy={sending}>
-      <h3>Une petite envie pour la suite ?</h3>
-      <p>Ça vous intéresserait ?</p>
+      <span className="survey">Petit sondage · facultatif</span>
+      <h3>Et pour les prochaines éditions&nbsp;?</h3>
+      <p>Si Ena’s Kitchen proposait une édition spéciale, une galette ou des crêpes
+        vous donneraient-elles envie&nbsp;? Si oui, lesquelles&nbsp;?</p>
       <div className="choices">
         {interestOptions.map(o => (
           <label key={o.id}>
-            <input type="checkbox" checked={chosen.includes(o.id)} disabled={sending}
-              onChange={e => setChosen(e.target.checked ? [...chosen, o.id] : chosen.filter(c => c !== o.id))} />
-            {o.label}
+            <img src={drawings[o.id]} alt="" width="120" height="120" />
+            <span>
+              <input type="checkbox" checked={chosen.includes(o.id)} disabled={sending}
+                onChange={e => setChosen(e.target.checked ? [...chosen, o.id] : chosen.filter(c => c !== o.id))} />
+              {o.label}
+            </span>
           </label>
         ))}
       </div>
       <button className="secondary" disabled={!chosen.length || sending}>
-        {sending ? "Envoi…" : "Ça m’intéresse"}</button>
-      <p className="note">Ena pourra vous recontacter à ce sujet.</p>
+        {sending ? "Envoi…" : "Donner mon avis"}</button>
+      <p className="note">Simple avis : rien n’est ajouté à votre commande, rien à payer.</p>
       {error && <p role="alert">{error}</p>}
     </form>
   );
