@@ -523,7 +523,29 @@ input {
 }
 .total strong { font-size: 20px; display: block; white-space: nowrap; }
 .total small { display: block; font-size: 12px; }
-.booking .offer { font-size: 14px; margin-top: 4px; }
+.perks { display: grid; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
+.perks li {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 34px; padding: 4px 14px; border-radius: 99px;
+  border: 1px dashed currentColor; font-size: 13px; opacity: .7;
+}
+.perks li.on {
+  opacity: 1; border-style: solid; background: var(--ink); color: var(--paper); font-weight: 600;
+  animation: perk .6s cubic-bezier(.2, 1.5, .4, 1);
+}
+.perks li.on::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / .45) 50%, transparent 70%) -150% 0 / 200% 100% no-repeat;
+  animation: shine .9s .15s ease-out both;
+}
+.perks li { position: relative; overflow: hidden; }
+.perks svg.lucide { width: 16px; height: 16px; flex: none; }
+.total small.pop { animation: perk .5s cubic-bezier(.2, 1.5, .4, 1); transform-origin: left; }
+@keyframes perk { 0% { transform: scale(.86); } 60% { transform: scale(1.06); } 100% { transform: scale(1); } }
+@keyframes shine { to { background-position: 250% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .perks li.on, .perks li.on::after, .total small.pop { animation: none; }
+}
 .booking .note, .receipt .note { font-size: 12px; opacity: .8; }
 .booking .stock { display: table; margin: 8px auto 0; padding: 3px 12px; border: 1px solid currentColor; border-radius: 99px; font-size: 13px; font-weight: 600; }
 .booking a.primary { text-decoration: none; margin-top: 20px; }
