@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import { Check, Minus, Plus } from "lucide-react";
+import { Check, Instagram, Minus, Plus } from "lucide-react";
 import { recipes } from "./recipes";
-import { beyondMessage, closingTime, countCakes, fullMessage, interestOptions, type Interest, deliveryFee, freeDeliveryFrom, lowStockFrom, partPrice, parts, price, unitPrice } from "../reservations";
+import { beyondMessage, closingTime, instagramDM, countCakes, fullMessage, interestOptions, type Interest, deliveryFee, freeDeliveryFrom, lowStockFrom, partPrice, parts, price, unitPrice } from "../reservations";
 import { useReservation, type Receipt } from "../hooks/useReservation";
 import { refreshRemainingCakes, useRemainingCakes } from "../hooks/useRemainingCakes";
 import { step } from "../analytics";
@@ -110,6 +110,8 @@ export function Booking({ id, close, setSending }: Props) {
       {recipes.map((r, i) => counts[i] > 0 && <div key={r.name}>{counts[i]} × {r.name}</div>)}
       <p>24 décembre · {delivery ? "Livraison" : "Retrait à Bordeaux Centre"} · {done.total ?? total} €</p>
       {!delivery && <p className="note">L’horaire de retrait vous sera communiqué par message.</p>}
+      <p className="note">Une question&nbsp;? <a className="dm-link" href={instagramDM} target="_blank" rel="noopener noreferrer">
+        <Instagram aria-hidden="true" />Écrire à Ena sur Instagram</a></p>
       <Interests reference={done.reference} requestId={done.requestId} />
       <button className="primary" onClick={close}>Retour à la carte</button>
     </div>
@@ -186,6 +188,8 @@ export function Booking({ id, close, setSending }: Props) {
       </div>
       {!total ? <p>Choisissez au moins une bûche avec le bouton +.</p> :
         <p className="note">Offre valable pour les commandes passées dans l’appli. Le total est confirmé à l’envoi.</p>}
+      <p className="dm-line">Vous préférez écrire&nbsp;? <a className="dm-link" href={instagramDM} target="_blank" rel="noopener noreferrer">
+        <Instagram aria-hidden="true" />Commander sur Instagram</a></p>
     </form>
   );
 }

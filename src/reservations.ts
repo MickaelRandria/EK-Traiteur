@@ -1,3 +1,7 @@
+// Commandes et questions par message : Instagram uniquement (pas de téléphone ni de WhatsApp).
+// ig.me/m/… ouvre directement la conversation dans l’appli Instagram.
+export const instagramHandle = "@enaskitchen._";
+export const instagramDM = "https://ig.me/m/enaskitchen._";
 export const closingTime = Date.parse("2026-12-22T00:00:00+01:00");
 // Une bûche = 8 parts à 5 € : on communique à la part.
 export const parts = 8;
