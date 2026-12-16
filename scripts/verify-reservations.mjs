@@ -5,6 +5,8 @@ import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright";
 import { existsSync } from "node:fs";
 import { BlobPreconditionFailedError } from "@vercel/blob";
+const cakesHeldAfterWish = () => rows.filter(o => o.kind === "noel" && o.status !== "cancelled")
+  .reduce((n, o) => n + o.items.reduce((a, i) => a + i.quantity, 0), 0);
 
 await mkdir("output", {recursive: true});
 await build({entryPoints:["api/reservations.ts"], bundle:true, platform:"node", format:"esm",
@@ -88,6 +90,15 @@ const all = {...cake, phone:"0655555555", counts:[5,5,5], requestId:"5a".repeat(
 const big = await request("POST", all);
 assert.equal(big.status, 201); // une personne peut prendre les 15
 const bigReceipt = await big.json();
+// Envies galette / crêpes : seulement avec la bonne référence et le bon requestId.
+const wish = data => request("POST", {reference:bigReceipt.reference, requestId:all.requestId, interests:["galette"], ...data});
+assert.equal((await wish({requestId:"5b".repeat(16)})).status, 404);
+assert.equal((await wish({reference:"EK-0000000000"})).status, 404);
+for (const interests of [[], ["pizza"], ["galette","galette"], "galette", [1]])
+  assert.equal((await wish({interests})).status, 400);
+assert.equal((await wish({interests:["crepes","galette"]})).status, 200);
+assert.deepEqual(rows.find(o => o.reference === bigReceipt.reference).interests, ["galette","crepes"]);
+assert.equal(cakesHeldAfterWish(), 15); // la réponse ne touche pas au stock
 assert.deepEqual(await stock(), {remaining:0});
 let refused = await request("POST", {...cake, phone:"0656565656", counts:[1,0,0], requestId:"5b".repeat(16)});
 assert.equal(refused.status, 409);
@@ -123,6 +134,7 @@ assert.ok(most.reference);
 rows = saved;
 console.log("API: auth, validation, cutoff, price, retries, status, deletion OK");
 console.log("Offre: 2ᵉ bûche −10 %, 4ᵉ bûche, livraison offerte dès 3, limites OK");
+console.log("Envies: mauvaise référence ou requestId refusés, valeurs contrôlées OK");
 console.log("Stock: 15 en une demande, 16ᵉ refusée, renvoi, annulation, réactivation, concurrence, traiteur le 24 OK");
 
 const chrome = "C:/Program Files/Google/Chrome/Application/chrome.exe";
@@ -171,6 +183,12 @@ try {
   await page.locator("button[type=submit]").tap();
   await page.locator(".receipt").waitFor();
   assert.equal(rows[0].total,45); // 1 bûche + livraison
+  const like = page.locator(".interests button");
+  assert.equal(await like.isDisabled(), true); // rien de coché d’avance
+  await page.locator(".interests label", {hasText:"Une galette"}).tap();
+  await like.tap();
+  await page.getByText("C’est noté.").waitFor();
+  assert.deepEqual(rows[0].interests, ["galette"]);
   // Complet : la carte reste consultable, le formulaire ne s’ouvre plus.
   const before = rows;
   rows = [{...rows[0], reference:"EK-PLEIN", items:[{name:"L’Intense", quantity:15}], status:"confirmed"}, ...rows];
@@ -186,6 +204,8 @@ try {
   await page.locator("form button").tap();
   await page.locator("article").first().waitFor();
   assert.equal(await page.locator("article").count(),2);
+  assert.match(await page.locator(".wishes").innerText(), /Galette : 1 · Crêpes : 0/);
+  assert.match(await page.locator("article").first().innerText(), /Envie : galette/);
   assert.match(await page.locator(".stock").innerText(), /1 sur 15 bûches réservées[\s\S]*dont 1 à confirmer · 14 restantes/);
   await page.locator("article select").first().selectOption("confirmed");
   await page.locator("aside").first().waitFor();
@@ -206,4 +226,5 @@ try {
   assert.match(await page.locator("article").innerText(),/48,00/);
   console.log("Tap, delivery, receipt, admin sign-in, filters and quantities OK");
   console.log("Demandes: compteur sur 15, à confirmer en premier, actualisation automatique OK");
+  console.log("Envies: facultatives, galette enregistrée, total sur la page des demandes OK");
 } finally { await browser.close(); }

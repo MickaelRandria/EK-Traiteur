@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { LockKeyhole, LogOut, Phone, RefreshCw, Trash2 } from "lucide-react";
-import { cakesHeld, cakesIn, formatPhone, maxCakes, normalizePhone, statuses, type Order } from "../reservations";
+import { cakesHeld, cakesIn, formatPhone, interestOptions, maxCakes, normalizePhone, statuses, type Order } from "../reservations";
 import { formatEventDate, formatPrice } from "../utils/order";
 import "./style.css";
 
@@ -116,6 +116,8 @@ function Inbox() {
   const pending = subset.filter(o => o.status === "pending").length;
   // Stock du 24 : toutes les demandes de bûches, quels que soient les filtres.
   const held = cakesHeld(orders);
+  // Envies galette / crêpes, sur toutes les demandes.
+  const wishes = interestOptions.map(i => [i, orders.filter(o => o.interests?.includes(i.id)).length] as const);
   const heldPending = orders.reduce((n, o) => o.kind === "noel" && o.status === "pending" ? n + cakesIn(o) : n, 0);
   const cakes = new Map<string, number>();
   for (const o of subset) {
@@ -158,6 +160,10 @@ function Inbox() {
           {Object.entries(statuses).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
         </select>
       </div>
+      {wishes.some(([, n]) => n) && <aside className="wishes">
+        <b>Envies déclarées</b>
+        <div>{wishes.map(([i, n]) => i.short + " : " + n).join(" · ")}</div>
+      </aside>}
       {!!cakes.size && <aside>
         <b>Bûches confirmées · 24 décembre</b>
         <div>{Array.from(cakes, ([name, qty]) => qty + " × " + name).join(" · ")}</div>
@@ -180,6 +186,8 @@ function Inbox() {
           <a className="phone" href={"tel:" + (normalizePhone(o.phone) || o.phone)}><Phone />{formatPhone(o.phone)}</a>
           {others(o).length > 0 && <p className="badge repeat">
             Même numéro : {others(o).map(x => x.reference + " (" + statuses[x.status].toLowerCase() + ")").join(", ")}</p>}
+          {!!o.interests?.length && <p className="badge wish">
+            Envie : {interestOptions.filter(i => o.interests!.includes(i.id)).map(i => i.short.toLowerCase()).join(", ")}</p>}
           {o.email && <div>{o.email}</div>}
           <p><b>{formatEventDate(o.date)}</b><br/>
             {o.delivery ? "Livraison · " + o.address : o.kind === "noel" ? "Retrait · Bordeaux Centre" : "Retrait · Atelier"}</p>

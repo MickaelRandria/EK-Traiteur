@@ -41,6 +41,8 @@ Le stock du 24 décembre est de 15 bûches (`maxCakes`), tous parfums et tous cl
 
 Le navigateur n’envoie que les quantités : le serveur recalcule toujours le total. Les numéros sont enregistrés sous une seule forme (+33612345678), pour que 06 12…, +33 6 12… et 0033 6 12… soient reconnus comme le même client. Dans l’espace Ena, les autres demandes du même numéro sont signalées.
 
+Après une demande de bûches, l’écran « Demande reçue » pose une question facultative : « Une petite envie pour la suite ? » (une galette, des crêpes). Ce n’est pas une commande. Le serveur n’accepte la réponse qu’avec la référence et le `requestId` de la demande qui vient d’être envoyée, et seulement les valeurs `galette` et `crepes` (champ `interests`). L’espace Ena affiche le choix sur chaque demande et le total « Galette : X · Crêpes : Y ».
+
 Un client ne peut ni modifier ni supprimer une demande : seul l’espace Ena le peut, avec le code. Le serveur accepte au plus 3 demandes par numéro en 10 minutes, 6 par connexion en une heure et 60 au total en 10 minutes. La connexion est retenue sous forme d’empreinte salée, jamais l’adresse IP en clair, et n’apparaît pas dans l’espace Ena.
 
 Après compilation, `npm run verify:reservations` teste les deux parcours avec le serveur de prévisualisation local sur le port 3002 et des données en mémoire. La prévisualisation Vite seule ne sert pas la fonction Vercel.

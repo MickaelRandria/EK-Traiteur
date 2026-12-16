@@ -1,6 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { get, put, BlobPreconditionFailedError } from "@vercel/blob";
-import { cakesIn, closedCateringDates, closedCateringMessage, closingTime, fewLeftMessage, normalizePhone, price,
+import { cakesIn, closedCateringDates, interestOptions, type Interest, closedCateringMessage, closingTime, fewLeftMessage, normalizePhone, price,
   remainingCakes, soldOutMessage, statuses, type Order } from "../src/reservations.js";
 import { recipes } from "../src/noel/recipes.js";
 import { MENU_DATA } from "../src/data/menuData.js";
@@ -116,6 +116,33 @@ function parseOrder(data: Record<string, unknown>, now: number): Entry | Respons
 
 // A single, small order register. Re-read on a concurrent write to avoid
 // losing another reservation or a change Ena just made.
+// Seule la personne qui vient de commander peut ajouter ses envies :
+// il faut la référence et le requestId secret de sa demande de bûches.
+type Store = { read: typeof loadOrders; write: typeof saveOrders };
+async function addInterests(body: Record<string, unknown>, { read, write }: Store) {
+  const { reference, requestId, interests } = body;
+  const allowed: readonly string[] = interestOptions.map(o => o.id);
+  if (typeof reference !== "string" || typeof requestId !== "string" || !/^[a-f0-9]{32}$/.test(requestId) ||
+      !Array.isArray(interests) || !interests.length || new Set(interests).size !== interests.length ||
+      !interests.every(i => typeof i === "string" && allowed.includes(i)))
+    return error("Choix invalide.");
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const { orders, etag } = await read();
+    const order = orders.find(o => o.reference === reference && o.kind === "noel");
+    if (!order || order.requestId?.length !== 32 ||
+        !timingSafeEqual(Buffer.from(order.requestId), Buffer.from(requestId)))
+      return error("Demande introuvable.", 404);
+    order.interests = allowed.filter(i => interests.includes(i)) as Interest[];
+    try {
+      await write(orders, etag);
+      return reply({ interests: order.interests });
+    } catch (reason) {
+      if (etag && !(reason instanceof BlobPreconditionFailedError)) throw reason;
+    }
+  }
+  return error("La liste est en cours de modification. Réessayez.", 409);
+}
+
 export async function handle(request: Request, read = loadOrders, write = saveOrders, now = Date.now()) {
   const method = request.method;
   if (!["GET", "POST", "PATCH", "DELETE"].includes(method)) return error("Méthode inconnue.", 405);
@@ -131,6 +158,7 @@ export async function handle(request: Request, read = loadOrders, write = saveOr
   let body;
   try { body = JSON.parse(raw); } catch { return error("Demande illisible."); }
   if (!body || typeof body !== "object") return error("Demande invalide.");
+  if (method === "POST" && "interests" in body) return addInterests(body, { read, write });
   const entry = method === "POST" ? parseOrder(body, now) : null;
   if (entry instanceof Response) return entry;
   if (entry) entry.source = sourceOf(request);

@@ -559,6 +559,19 @@ input {
 .receipt { text-align: center; padding: 16px 0; }
 .receipt svg.lucide { width: 34px; height: 34px; }
 .receipt .primary { width: 100%; margin-top: 20px; }
+.interests { margin: 22px 0 0; padding: 16px; border: 1px dashed currentColor; border-radius: 16px; text-align: center; }
+.interests h3 { margin: 0; font-size: 20px; font-style: italic; }
+.interests > p { margin: 4px 0 0; }
+.interests .choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 12px 0; }
+.interests label { -webkit-tap-highlight-color: transparent; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid currentColor; border-radius: 99px; cursor: pointer; }
+.interests label:has(:checked) { background: var(--ink); color: var(--paper); }
+.interests input { width: 18px; height: 18px; margin: 0; accent-color: var(--ink); }
+.interests label:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.interests .secondary { display: block; margin: 0 auto; min-height: 44px; padding: 0 20px; border-radius: 24px; border: 1px solid var(--ink); background: transparent; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+.interests .secondary:disabled { opacity: .45; cursor: default; }
+.interests .note { margin-top: 8px; }
+.interests.done { display: flex; justify-content: center; align-items: center; gap: 8px; font-weight: 600; border-style: solid; }
+.interests.done svg.lucide { width: 20px; height: 20px; }
 .primary {
   min-height: 44px;
   padding: 0 14px;
