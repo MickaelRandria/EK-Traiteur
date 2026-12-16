@@ -15,7 +15,9 @@ import {
   ArrowUpRight,
   ChevronRight,
   ChevronLeft,
+  Instagram,
 } from "lucide-react";
+import { instagramDM } from "../reservations";
 import { Booking } from "./Booking";
 import { recipes } from "./recipes";
 import { Viewer } from "./Viewer";
@@ -321,6 +323,8 @@ function App() {
             <span className="hintline" aria-live="polite">
               {page ? "Touchez un croquis" : "Touchez une bûche"}
             </span>
+            <a className="dm" href={instagramDM} target="_blank" rel="noopener noreferrer"
+              aria-label="Écrire à Ena sur Instagram"><Instagram /></a>
             <button
               className="zoom-button"
               aria-label="Agrandir la planche"

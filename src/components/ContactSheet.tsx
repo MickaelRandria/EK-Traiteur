@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { ArrowUpRight } from 'lucide-react';
 import { ChristmasLink } from './ChristmasBanner';
 import { MIN_LEAD_DAYS } from '../utils/order';
+import { instagramDM, instagramHandle } from '../reservations';
 import { Sheet } from './ui/Sheet';
 import { EASE_OUT } from './ui/motion';
 
@@ -12,18 +13,7 @@ interface ContactSheetProps {
 }
 
 const CHANNELS = [
-  { label: 'Appeler', detail: '06 17 96 06 40', href: 'tel:+33617960640' },
-  {
-    label: 'WhatsApp',
-    detail: 'Conseils personnalisés',
-    href: 'https://wa.me/33617960640?text=Bonjour%20Ena%27s%20Kitchen%2C%20je%20souhaite%20des%20renseignements%20pour%20une%20r%C3%A9ception.',
-    external: true,
-  },
-  {
-    label: 'SMS',
-    detail: 'Un message rapide',
-    href: 'sms:+33617960640?body=Bonjour%20Ena%27s%20Kitchen%2C%20je%20souhaite%20des%20renseignements%20pour%20une%20r%C3%A9ception.',
-  },
+  { label: 'Instagram', detail: `Message privé · ${instagramHandle}`, href: instagramDM, external: true },
   { label: 'E-mail', detail: 'contact@enaskitchen.fr', href: 'mailto:contact@enaskitchen.fr' },
 ];
 
