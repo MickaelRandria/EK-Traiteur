@@ -24,6 +24,7 @@ import carte from "./assets/carte.jpg";
 import croquis from "./assets/croquis.jpg";
 import "./style.css";
 import "../registerSW";
+import { cakeSlugs, step } from "../analytics";
 
 import { bindPaper } from "./paper";
 import {
@@ -262,6 +263,7 @@ function App() {
     setPanel(null);
   }
   function show(i: number, layer?: number) {
+    step("/noel/buche/" + cakeSlugs[i]);
     setId(i);
     setInitial(layer ?? null);
     setPanel("viewer");

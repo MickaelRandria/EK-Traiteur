@@ -47,6 +47,14 @@ Un client ne peut ni modifier ni supprimer une demande : seul l’espace Ena le 
 
 Après compilation, `npm run verify:reservations` teste les deux parcours avec le serveur de prévisualisation local sur le port 3002 et des données en mémoire. La prévisualisation Vite seule ne sert pas la fonction Vercel.
 
+## Mesure d’audience
+
+Vercel Web Analytics (offre gratuite : pages vues seulement, sans cookie ni donnée personnelle, 50 000 événements par mois, historique d’un mois). Le script n’est chargé que sur https://ek-traiteur.vercel.app, ni sur les préversions ni en local ; `ena.html` n’est pas mesurée. Réglages dans `src/analytics.ts`.
+
+- **Canaux** : `/qr` (QR code du flyer V6), `/insta` (Instagram), `/wa` (WhatsApp) affichent la carte de Noël (`vercel.json`, et `src/sw.ts` pour l’app installée). Chaque adresse a son compteur dans l’onglet Analytics de Vercel.
+- **Parcours** (l’offre gratuite n’a pas d’événements personnalisés, chaque étape est comptée comme une page) : `/noel/buche/intense`, `/noel/buche/douceur`, `/noel/buche/ispahan`, `/noel/formulaire`, `/noel/demande-envoyee`.
+- Le nombre réel de demandes reste celui de l’espace Ena.
+
 ## Où modifier quoi
 
 - **Catalogue, prix, photos** : `src/data/menuData.ts` (photos dans `public/products/`).

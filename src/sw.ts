@@ -9,4 +9,6 @@ self.skipWaiting();
 clientsClaim();
 cleanupOutdatedCaches();
 precacheAndRoute(self.__WB_MANIFEST);
+// Adresses par canal (QR code, Instagram, WhatsApp) : la carte de Noël, comme sur le serveur.
+registerRoute(new NavigationRoute(createHandlerBoundToURL('noel.html'), { allowlist: [/^\/(qr|insta|wa)\/?$/] }));
 registerRoute(new NavigationRoute(createHandlerBoundToURL('index.html'), { denylist: [/^\/api\//] }));
