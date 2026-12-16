@@ -61,7 +61,7 @@ export default defineConfig(() => {
         filename: 'sw.ts',
         injectManifest: {
           globPatterns: ['**/*.{js,css,html,ico,png,jpg,webp,svg,woff,woff2}'],
-          globIgnores: ['**/products/cutouts/*-isolated.png'],
+          globIgnores: ['**/products/cutouts/*-isolated.png', 'apercu-*.jpg'],
         },
         devOptions: {
           enabled: false,
