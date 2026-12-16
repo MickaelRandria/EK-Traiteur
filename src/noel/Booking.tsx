@@ -79,8 +79,20 @@ export function Booking({ id, close, setSending }: Props) {
       <div className="kicker">Noël 2026</div>
       <h2 id="modal-title">Réserver mes bûches</h2>
       <p>{partPrice} € la part · bûche de {parts} parts · Jusqu’au 21 décembre</p>
-      <p className="offer">Offre de l’appli : 2ᵉ bûche à −10 % ({secondPrice} €).
-        Dès {freeDeliveryFrom} bûches, la livraison est offerte.</p>
+      {/* L’offre se débloque sous les yeux du client : chaque palier s’allume quand il est atteint. */}
+      <ul className="perks" aria-label="Offre de l’appli">
+        <li key={"second" + (count >= 2)} className={count >= 2 ? "on" : ""}>
+          {count >= 2 ? <><Check aria-hidden="true" />2ᵉ bûche à −10 % · {unitPrice - secondPrice} € de moins</>
+            : <>Ajoutez une 2ᵉ bûche : −10 %</>}
+        </li>
+        <li key={"delivery" + freeDelivery} className={freeDelivery ? "on" : ""}>
+          {freeDelivery ? <><Check aria-hidden="true" />Livraison offerte</>
+            : <>Dès {freeDeliveryFrom} bûches : livraison offerte</>}
+        </li>
+      </ul>
+      <p className="sr" aria-live="polite">
+        {[count >= 2 && "Remise de 10 % appliquée sur la 2ᵉ bûche.", freeDelivery && "Livraison offerte."].filter(Boolean).join(" ")}
+      </p>
       {remaining !== undefined && remaining <= lowStockFrom &&
         <p className="stock">Plus que {remaining} bûche{remaining > 1 ? "s" : ""}</p>}
       <fieldset disabled={pending}>
@@ -120,7 +132,7 @@ export function Booking({ id, close, setSending }: Props) {
       <p>Ena utilisera vos coordonnées pour vous confirmer la disponibilité.</p>
       {error && <p role="alert">{error}</p>}
       <div className="total">
-        <span>Total <strong>{total} €</strong>{saving > 0 && <small>{saving} € d’économie</small>}</span>
+        <span>Total <strong>{total} €</strong>{saving > 0 && <small key={saving} className="pop">{saving} € d’économie</small>}</span>
         <button type="submit" className="primary" disabled={!total || pending}>
           {pending ? "Envoi en cours…" : "Envoyer ma demande"}
         </button>
