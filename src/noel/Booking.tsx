@@ -1,9 +1,10 @@
-import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Check, Minus, Plus } from "lucide-react";
 import { recipes } from "./recipes";
 import { closingTime, countCakes, interestOptions, type Interest, deliveryFee, freeDeliveryFrom, lowStockFrom, partPrice, parts, price, secondPrice, unitPrice } from "../reservations";
 import { useReservation, type Receipt } from "../hooks/useReservation";
 import { refreshRemainingCakes, useRemainingCakes } from "../hooks/useRemainingCakes";
+import { step } from "../analytics";
 
 // Facultatif, après la commande : rien n’est coché d’avance et ce n’est pas une commande.
 function Interests({ reference, requestId }: { reference: string; requestId: string }) {
@@ -69,6 +70,7 @@ export function Booking({ id, close, setSending }: Props) {
   useLayoutEffect(() => {
     if (done) receipt.current?.focus();
   }, [done]);
+  useEffect(() => step("/noel/formulaire"), []);
 
   async function send(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -82,6 +84,7 @@ export function Booking({ id, close, setSending }: Props) {
     });
     setSending(false);
     if (result) {
+      step("/noel/demande-envoyee");
       setDone(result);
       void refreshRemainingCakes();
     }
