@@ -1,7 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { get, put, BlobPreconditionFailedError } from "@vercel/blob";
-import { cakesIn, closedCateringDates, interestOptions, type Interest, closedCateringMessage, closingTime, fewLeftMessage, normalizePhone, price,
-  remainingCakes, soldOutMessage, statuses, type Order } from "../src/reservations.js";
+import { closedCateringDates, interestOptions, type Interest, closedCateringMessage, closingTime, normalizePhone, price,
+  remainingCakes, statuses, type Order } from "../src/reservations.js";
 import { recipes } from "../src/noel/recipes.js";
 import { MENU_DATA } from "../src/data/menuData.js";
 import { describeEvent, getMinEventDate, isQuoteItem, MIN_PIECES_PER_VARIETY, OCCASIONS, RECEPTION_FORMATS } from "../src/utils/order.js";
@@ -170,12 +170,6 @@ export async function handle(request: Request, read = loadOrders, write = saveOr
       const existing = orders.find(item => item.requestId === entry.requestId);
       if (existing) return receipt(existing);
       if (entry.kind === 'noel' && now >= closingTime) return error("Les réservations de Noël 2026 sont closes.", 410);
-      if (entry.kind === "noel") {
-        // Vérifié après chaque relecture : deux demandes simultanées ne dépassent pas le stock.
-        const left = remainingCakes(orders);
-        if (cakesIn(entry) > left)
-          return reply({ error: left ? fewLeftMessage(left) : soldOutMessage, remaining: left }, 409);
-      }
       const recent = orders.filter(o => now - o.created < 60 * MINUTE);
       if (recent.filter(o => normalizePhone(o.phone) === entry.phone && now - o.created < 10 * MINUTE).length >= 3 ||
           (entry.source && recent.filter(o => o.source === entry.source).length >= 6))
@@ -187,11 +181,6 @@ export async function handle(request: Request, read = loadOrders, write = saveOr
       const index = orders.findIndex(o => o.reference === body.reference);
       if (index < 0) return error("Demande introuvable. Actualisez la liste.", 404);
       const target = orders[index];
-      if (method === "PATCH" && target.kind === "noel" && target.status === "cancelled" && body.status !== "cancelled") {
-        const left = remainingCakes(orders);
-        if (cakesIn(target) > left)
-          return error(`Impossible de réactiver cette demande : elle compte ${cakesIn(target)} bûche${cakesIn(target) > 1 ? "s" : ""} et il en reste ${left}.`, 409);
-      }
       if (method === "DELETE") orders.splice(index, 1);
       else orders[index].status = body.status;
     }

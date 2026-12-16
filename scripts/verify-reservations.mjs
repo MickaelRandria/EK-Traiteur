@@ -4,7 +4,6 @@ import { createHash, randomBytes } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright";
 import { existsSync } from "node:fs";
-import { BlobPreconditionFailedError } from "@vercel/blob";
 const cakesHeldAfterWish = () => rows.filter(o => o.kind === "noel" && o.status !== "cancelled")
   .reduce((n, o) => n + o.items.reduce((a, i) => a + i.quantity, 0), 0);
 
@@ -82,7 +81,7 @@ const listed = await (await request("GET", undefined, true)).json();
 assert.ok(listed.orders.every(o => !("source" in o) && !("requestId" in o)));
 assert.ok(rows.some(o => o.source));
 
-// Stock de 15 bûches et 24 décembre fermé au traiteur.
+// Stock de 15 bûches : seules les demandes acceptées comptent, rien n’est bloqué. 24 décembre fermé au traiteur.
 rows = [];
 const stock = async () => (await handle(new Request("https://example.test/api/reservations?remaining"),read,write,now)).json();
 assert.deepEqual(await stock(), {remaining:15}); // aucune donnée client, sans code
@@ -90,7 +89,8 @@ const all = {...cake, phone:"0655555555", counts:[5,5,5], requestId:"5a".repeat(
 const big = await request("POST", all);
 assert.equal(big.status, 201); // une personne peut prendre les 15
 const bigReceipt = await big.json();
-// Envies galette / crêpes : seulement avec la bonne référence et le bon requestId.
+assert.deepEqual(await stock(), {remaining:15}); // à confirmer : ne compte pas encore
+// Envies : seulement avec la bonne référence et le bon requestId.
 const wish = data => request("POST", {reference:bigReceipt.reference, requestId:all.requestId, interests:["galette"], ...data});
 assert.equal((await wish({requestId:"5b".repeat(16)})).status, 404);
 assert.equal((await wish({reference:"EK-0000000000"})).status, 404);
@@ -98,44 +98,28 @@ for (const interests of [[], ["pizza"], ["galette","galette"], "galette", [1]])
   assert.equal((await wish({interests})).status, 400);
 assert.equal((await wish({interests:["crepes","galette"]})).status, 200);
 assert.deepEqual(rows.find(o => o.reference === bigReceipt.reference).interests, ["galette","crepes"]);
-assert.equal(cakesHeldAfterWish(), 15); // la réponse ne touche pas au stock
+assert.equal(cakesHeldAfterWish(), 15); // la réponse ne touche pas aux quantités
+assert.equal((await request("PATCH", {reference:bigReceipt.reference, status:"confirmed"}, true)).status, 200);
+assert.deepEqual(await stock(), {remaining:0}); // Ena accepte : le compteur descend
+const extra = await request("POST", {...cake, phone:"0656565656", counts:[1,0,0], requestId:"5b".repeat(16)});
+assert.equal(extra.status, 201); // au-delà de 15 : la demande arrive quand même
+const extraReceipt = await extra.json();
+assert.equal((await request("PATCH", {reference:extraReceipt.reference, status:"confirmed"}, true)).status, 200); // Ena peut en accepter plus
 assert.deepEqual(await stock(), {remaining:0});
-let refused = await request("POST", {...cake, phone:"0656565656", counts:[1,0,0], requestId:"5b".repeat(16)});
-assert.equal(refused.status, 409);
-assert.deepEqual(await refused.json(), {error:"Les 15 bûches de Noël sont toutes réservées.", remaining:0});
 assert.deepEqual(await (await request("POST", all)).json(), bigReceipt); // un renvoi garde sa référence
 assert.equal((await request("POST",{...classic, phone:"0657575757", requestId:"5c".repeat(16)})).status, 201); // traiteur ouvert
-refused = await request("POST",{...classic, phone:"0658585858", date:"2026-12-24", requestId:"5d".repeat(16)});
+let refused = await request("POST",{...classic, phone:"0658585858", date:"2026-12-24", requestId:"5d".repeat(16)});
 assert.equal(refused.status, 400);
 assert.match((await refused.json()).error, /24 décembre/);
 await request("PATCH", {reference:bigReceipt.reference, status:"cancelled"}, true);
-assert.deepEqual(await stock(), {remaining:15}); // une annulation rouvre les places
-const most = await (await request("POST", {...all, phone:"0659595959", counts:[5,5,4], requestId:"5e".repeat(16)})).json();
-refused = await request("POST", {...cake, phone:"0650505050", counts:[2,0,0], requestId:"5f".repeat(16)});
-assert.equal(refused.status, 409);
-assert.equal((await refused.json()).error, "Il ne reste que 1 bûche.");
-let r2 = await request("PATCH", {reference:bigReceipt.reference, status:"confirmed"}, true);
-assert.equal(r2.status, 409); // réactiver une demande annulée alors que c’est complet
-assert.match((await r2.json()).error, /15 bûches et il en reste 1/);
-// Deux demandes simultanées pour la dernière bûche : une seule passe.
-const pause = () => new Promise(resolve => setTimeout(resolve, 5));
-const slowRead = async () => { const state = await read(); await pause(); return state; };
-const strictWrite = async (orders, etag) => {
-  await pause();
-  if (etag !== String(version)) throw new BlobPreconditionFailedError();
-  version++; rows = orders;
-};
-const race = await Promise.all(["0661616161","0662626262"].map((phone, i) =>
-  handle(new Request("https://example.test/api/reservations", {method:"POST", headers:{"content-type":"application/json"},
-    body:JSON.stringify({...cake, phone, counts:[0,1,0], requestId:(i ? "6b" : "6a").repeat(16)})}), slowRead, strictWrite, now)));
-assert.deepEqual(race.map(res => res.status).sort(), [201, 409]);
-assert.deepEqual(await stock(), {remaining:0});
-assert.ok(most.reference);
+assert.deepEqual(await stock(), {remaining:14}); // une annulation rouvre les places
+await request("PATCH", {reference:extraReceipt.reference, status:"pending"}, true);
+assert.deepEqual(await stock(), {remaining:15});
 rows = saved;
 console.log("API: auth, validation, cutoff, price, retries, status, deletion OK");
 console.log("Prix: 40 € la bûche sans remise, livraison offerte dès 3, limites OK");
 console.log("Envies: mauvaise référence ou requestId refusés, valeurs contrôlées OK");
-console.log("Stock: 15 en une demande, 16ᵉ refusée, renvoi, annulation, réactivation, concurrence, traiteur le 24 OK");
+console.log("Stock: seules les demandes acceptées comptent, rien n’est bloqué à 15, annulation, traiteur le 24 OK");
 
 const chrome = "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const browser = await chromium.launch({executablePath:process.env.ATELIER_BROWSER || (existsSync(chrome)?chrome:undefined),
@@ -189,14 +173,19 @@ try {
   await like.tap();
   await page.getByText("Merci pour votre avis !").waitFor();
   assert.deepEqual(rows[0].interests, ["galette"]);
-  // Complet : la carte reste consultable, le formulaire ne s’ouvre plus.
+  // 15 bûches acceptées : le formulaire reste ouvert, la demande est sous réserve d’acceptation.
   const before = rows;
-  rows = [{...rows[0], reference:"EK-PLEIN", items:[{name:"L’Intense", quantity:15}], status:"confirmed"}, ...rows];
+  rows = [{...rows[0], reference:"EK-PLEIN", items:[{name:"L’Intense", quantity:13}], status:"confirmed"}, ...rows];
   await page.goto(base+"/noel.html");
-  await page.locator(".reserve", {hasText:"Complet pour Noël 2026"}).waitFor();
   await page.locator(".reserve").tap();
-  await page.locator("#modal-title", {hasText:"Complet pour Noël 2026"}).waitFor();
-  assert.equal(await page.locator("form .step").count(), 0);
+  await page.locator(".stock", {hasText:"Plus que 2 bûches"}).waitFor();
+  for (let i = 0; i < 3; i++) await page.locator(".step button").nth(1).tap();
+  await page.getByText("Au-delà de 2 bûches, votre demande est sous réserve d’acceptation par Ena.").waitFor();
+  rows[0] = {...rows[0], items:[{name:"L’Intense", quantity:15}]};
+  await page.goto(base+"/noel.html");
+  await page.locator(".reserve", {hasText:"Réserver"}).tap();
+  await page.getByText("Les 15 bûches sont réservées. Votre demande reste possible, sous réserve d’acceptation par Ena.").waitFor();
+  assert.equal(await page.locator("form .step").count(), 3);
   await page.screenshot({path:"output/complet.png"});
   rows = before;
   await page.goto(base+"/ena.html");
@@ -206,10 +195,10 @@ try {
   assert.equal(await page.locator("article").count(),2);
   assert.match(await page.locator(".wishes").innerText(), /Galette : 1 · Crêpes : 0/);
   assert.match(await page.locator("article").first().innerText(), /Avis : intéressé par galette/);
-  assert.match(await page.locator(".stock").innerText(), /1 sur 15 bûches réservées[\s\S]*dont 1 à confirmer · 14 restantes/);
+  assert.match(await page.locator(".stock").innerText(), /0 sur 15 bûches acceptées[\s\S]*15 restantes sur le site · 1 en attente de réponse/);
   await page.locator("article select").first().selectOption("confirmed");
   await page.locator("aside").first().waitFor();
-  assert.match(await page.locator(".stock").innerText(), /dont 0 à confirmer/);
+  assert.match(await page.locator(".stock").innerText(), /1 sur 15 bûches acceptées[\s\S]*14 restantes sur le site · 0 en attente/); // accepter fait descendre le compteur
   assert.match(await page.locator("article").first().innerText(), /Traiteur[\s\S]*À confirmer/); // à confirmer en premier
   assert.match(await page.locator("article").first().innerText(), /Même numéro/);
   assert.match(await page.locator("article").first().innerText(), /06 00 00 00 00/);
@@ -220,7 +209,7 @@ try {
   await page.getByText("1 nouvelle demande").waitFor();
   assert.equal(await page.locator("article").count(),3);
   assert.match(await page.locator("article").first().innerText(), /0612|06 12 12 12 12/);
-  assert.match(await page.locator(".stock").innerText(), /3 sur 15[\s\S]*dont 2 à confirmer/);
+  assert.match(await page.locator(".stock").innerText(), /1 sur 15[\s\S]*2 en attente de réponse/);
   await page.locator("nav button").last().tap();
   assert.equal(await page.locator("article").count(),1);
   assert.match(await page.locator("article").innerText(),/48,00/);

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Check, Minus, Plus } from "lucide-react";
 import { recipes } from "./recipes";
-import { closingTime, countCakes, interestOptions, type Interest, deliveryFee, freeDeliveryFrom, lowStockFrom, partPrice, parts, price, unitPrice } from "../reservations";
+import { beyondMessage, closingTime, countCakes, fullMessage, interestOptions, type Interest, deliveryFee, freeDeliveryFrom, lowStockFrom, partPrice, parts, price, unitPrice } from "../reservations";
 import { useReservation, type Receipt } from "../hooks/useReservation";
 import { refreshRemainingCakes, useRemainingCakes } from "../hooks/useRemainingCakes";
 import { step } from "../analytics";
@@ -74,9 +74,8 @@ export function Booking({ id, close, setSending }: Props) {
   const saving = count * unitPrice + (delivery && count ? deliveryFee : 0) - total;
   const freeDelivery = count >= freeDeliveryFrom;
   const closed = Date.now() >= closingTime;
-  // Stock inconnu : pas de limite côté site, le serveur tranche.
+  // Bûches encore libres (15 moins celles qu’Ena a acceptées). Rien n’est bloqué au-delà.
   const remaining = useRemainingCakes();
-  const full = remaining !== undefined && count >= remaining;
   useLayoutEffect(() => {
     if (done) receipt.current?.focus();
   }, [done]);
@@ -122,16 +121,6 @@ export function Booking({ id, close, setSending }: Props) {
     </>
   );
 
-  if (remaining === 0) return (
-    <>
-      <div className="kicker">Noël 2026</div>
-      <h2 id="modal-title">Complet pour Noël 2026</h2>
-      <p>Les bûches de Noël sont toutes réservées. Merci pour votre enthousiasme !</p>
-      <p>La carte reste consultable et la carte traiteur est ouverte.</p>
-      <a className="primary" href="/">Voir la carte traiteur</a>
-    </>
-  );
-
   return (
     <form onSubmit={send} aria-busy={pending}>
       <div className="kicker">Noël 2026</div>
@@ -147,8 +136,10 @@ export function Booking({ id, close, setSending }: Props) {
       <p className="sr" aria-live="polite">
         {freeDelivery ? "Livraison offerte." : ""}
       </p>
-      {remaining !== undefined && remaining <= lowStockFrom &&
-        <p className="stock">Plus que {remaining} bûche{remaining > 1 ? "s" : ""}</p>}
+      {remaining === 0 ? <p className="stock-note" role="status">{fullMessage}</p>
+        : remaining !== undefined && remaining <= lowStockFrom &&
+          <p className="stock">Plus que {remaining} bûche{remaining > 1 ? "s" : ""}</p>}
+      {!!remaining && count > remaining && <p className="stock-note" role="status">{beyondMessage(remaining)}</p>}
       <fieldset disabled={pending}>
         <legend className="sr">Mes bûches</legend>
         {recipes.map((r, i) => (
@@ -158,7 +149,7 @@ export function Booking({ id, close, setSending }: Props) {
               <button type="button" className="circle" aria-label={"Retirer " + r.name} disabled={!counts[i]}
                 onClick={() => setCounts(counts.map((v, j) => j === i ? v - 1 : v))}><Minus /></button>
               <output>{counts[i]}</output>
-              <button type="button" className="circle" aria-label={"Ajouter " + r.name} disabled={counts[i] >= 99 || full}
+              <button type="button" className="circle" aria-label={"Ajouter " + r.name} disabled={counts[i] >= 99}
                 onClick={() => setCounts(counts.map((v, j) => j === i ? v + 1 : v))}><Plus /></button>
             </div>
           </div>
