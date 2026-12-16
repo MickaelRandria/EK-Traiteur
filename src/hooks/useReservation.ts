@@ -14,7 +14,7 @@ type Submission = {
 );
 
 /** Réponse du serveur. Pour les bûches, le total recalculé par le serveur fait foi. */
-export type Receipt = { reference: string; total?: number };
+export type Receipt = { reference: string; total?: number; requestId: string };
 
 export function useReservation() {
   const [pending, setPending] = useState(false);
@@ -51,8 +51,10 @@ export function useReservation() {
         setError(result.error || "Envoi indisponible. Réessayez dans un instant.");
         return;
       }
+      // Le requestId reste avec le reçu : il prouve, pour la question qui suit, que c’est bien cette personne.
+      const requestId = last.current.id;
       last.current = { payload: "", id: "" };
-      return { reference: result.reference, total: result.total };
+      return { reference: result.reference, total: result.total, requestId };
     } catch {
       setError("Réception non vérifiée. Vérifiez votre connexion et réessayez ici.");
     } finally {

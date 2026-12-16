@@ -54,3 +54,5 @@ article strong { margin-top: auto; }
 .meter .waiting { background: #f3c87a; }
 .count { font-weight: 600; }
 .count.pending { padding: 3px 10px; border-radius: 12px; background: #faebce; color: #7c4700; }
+.wishes { background: #f3e6ec; }
+.badge.wish { background: #f3e6ec; color: #531126; }

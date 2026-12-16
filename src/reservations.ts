@@ -51,6 +51,13 @@ export const formatPhone = (phone: string) => {
   return local ? ("0" + local).replace(/(\d{2})(?=\d)/g, "$1 ") : phone;
 };
 
+// Question facultative après une commande de bûches : aucune vente promise, aucune date.
+export const interestOptions = [
+  { id: "galette", label: "Une galette", short: "Galette" },
+  { id: "crepes", label: "Des crêpes", short: "Crêpes" },
+] as const;
+export type Interest = typeof interestOptions[number]["id"];
+
 export const statuses = {
   pending: "À confirmer",
   confirmed: "Confirmée",
@@ -72,4 +79,6 @@ export type Order = {
   name: string;
   phone: string;
   total: number;
+  /** Bûches : envies déclarées après la commande (facultatif, absent des anciennes demandes). */
+  interests?: Interest[];
 };

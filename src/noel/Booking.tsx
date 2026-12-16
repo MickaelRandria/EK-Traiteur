@@ -1,9 +1,53 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Check, Minus, Plus } from "lucide-react";
 import { recipes } from "./recipes";
-import { closingTime, countCakes, deliveryFee, freeDeliveryFrom, lowStockFrom, partPrice, parts, price, secondPrice, unitPrice } from "../reservations";
+import { closingTime, countCakes, interestOptions, type Interest, deliveryFee, freeDeliveryFrom, lowStockFrom, partPrice, parts, price, secondPrice, unitPrice } from "../reservations";
 import { useReservation, type Receipt } from "../hooks/useReservation";
 import { refreshRemainingCakes, useRemainingCakes } from "../hooks/useRemainingCakes";
+
+// Facultatif, après la commande : rien n’est coché d’avance et ce n’est pas une commande.
+function Interests({ reference, requestId }: { reference: string; requestId: string }) {
+  const [chosen, setChosen] = useState<Interest[]>([]);
+  const [sending, setSending] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState("");
+  async function send(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!chosen.length || sending) return;
+    setSending(true);
+    setError("");
+    try {
+      const response = await fetch("/api/reservations", {
+        method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(15000),
+        body: JSON.stringify({ reference, requestId, interests: chosen }),
+      });
+      if (response.ok) setSaved(true);
+      else setError((await response.json().catch(() => ({}))).error || "Envoi impossible. Réessayez.");
+    } catch {
+      setError("Envoi impossible. Vérifiez votre connexion et réessayez.");
+    } finally { setSending(false); }
+  }
+  if (saved) return <p className="interests done" role="status"><Check aria-hidden="true" />C’est noté.</p>;
+  return (
+    <form className="interests" onSubmit={send} aria-busy={sending}>
+      <h3>Une petite envie pour la suite ?</h3>
+      <p>Ça vous intéresserait ?</p>
+      <div className="choices">
+        {interestOptions.map(o => (
+          <label key={o.id}>
+            <input type="checkbox" checked={chosen.includes(o.id)} disabled={sending}
+              onChange={e => setChosen(e.target.checked ? [...chosen, o.id] : chosen.filter(c => c !== o.id))} />
+            {o.label}
+          </label>
+        ))}
+      </div>
+      <button className="secondary" disabled={!chosen.length || sending}>
+        {sending ? "Envoi…" : "Ça m’intéresse"}</button>
+      <p className="note">Ena pourra vous recontacter à ce sujet.</p>
+      {error && <p role="alert">{error}</p>}
+    </form>
+  );
+}
 
 type Props = { id: number; close: () => void; setSending: (busy: boolean) => void };
 
@@ -52,6 +96,7 @@ export function Booking({ id, close, setSending }: Props) {
       {recipes.map((r, i) => counts[i] > 0 && <div key={r.name}>{counts[i]} × {r.name}</div>)}
       <p>24 décembre · {delivery ? "Livraison" : "Retrait à Bordeaux Centre"} · {done.total ?? total} €</p>
       {!delivery && <p className="note">L’horaire de retrait vous sera communiqué par message.</p>}
+      <Interests reference={done.reference} requestId={done.requestId} />
       <button className="primary" onClick={close}>Retour à la carte</button>
     </div>
   );
