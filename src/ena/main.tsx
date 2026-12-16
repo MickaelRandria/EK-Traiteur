@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { LockKeyhole, LogOut, Phone, RefreshCw, Trash2 } from "lucide-react";
-import { cakesHeld, cakesIn, formatPhone, interestOptions, maxCakes, normalizePhone, statuses, type Order } from "../reservations";
+import { cakesWith, formatPhone, interestOptions, maxCakes, normalizePhone, statuses, type Order } from "../reservations";
 import { formatEventDate, formatPrice } from "../utils/order";
 import "./style.css";
 
@@ -114,11 +114,12 @@ function Inbox() {
   const subset = orders.filter(o => category === "all" || o.kind === category);
   const visible = subset.filter(o => (!filter || o.status === filter) && matches(o)).sort(byPriority);
   const pending = subset.filter(o => o.status === "pending").length;
-  // Stock du 24 : toutes les demandes de bûches, quels que soient les filtres.
-  const held = cakesHeld(orders);
+  // Stock du 24 : seules les bûches acceptées comptent, quels que soient les filtres.
+  const accepted = cakesWith(orders, "confirmed");
   // Envies galette / crêpes, sur toutes les demandes.
   const wishes = interestOptions.map(i => [i, orders.filter(o => o.interests?.includes(i.id)).length] as const);
-  const heldPending = orders.reduce((n, o) => o.kind === "noel" && o.status === "pending" ? n + cakesIn(o) : n, 0);
+  const waiting = cakesWith(orders, "pending");
+  const left = maxCakes - accepted;
   const cakes = new Map<string, number>();
   for (const o of subset) {
     if (o.kind === "noel" && o.status === "confirmed")
@@ -144,11 +145,11 @@ function Inbox() {
         <button disabled={busy} onClick={() => load(key)} aria-label="Actualiser"><RefreshCw /></button>
       </div>
       <section className="stock" aria-label="Bûches du 24 décembre">
-        <div><b>{held}</b> sur {maxCakes} bûches réservées</div>
-        <div>dont <b>{heldPending}</b> à confirmer · {Math.max(0, maxCakes - held)} restante{maxCakes - held > 1 ? "s" : ""}</div>
+        <div><b>{accepted}</b> sur {maxCakes} bûches acceptées</div>
+        <div>{left >= 0 ? <>{left} restante{left > 1 ? "s" : ""} sur le site</> : <>{-left} de plus que prévu</>} · <b>{waiting}</b> en attente de réponse</div>
         <div className="meter" aria-hidden="true">
-          <span style={{ width: Math.min(100, (held - heldPending) / maxCakes * 100) + "%" }} />
-          <span className="waiting" style={{ width: Math.min(100, heldPending / maxCakes * 100) + "%" }} />
+          <span style={{ width: Math.min(100, accepted / maxCakes * 100) + "%" }} />
+          <span className="waiting" style={{ width: Math.min(100 - Math.min(100, accepted / maxCakes * 100), waiting / maxCakes * 100) + "%" }} />
         </div>
       </section>
       <nav>{Object.entries(categories).map(([id, label]) =>

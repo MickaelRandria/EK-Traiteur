@@ -548,6 +548,7 @@ input {
 }
 .booking .note, .receipt .note { font-size: 12px; opacity: .8; }
 .booking .stock { display: table; margin: 8px auto 0; padding: 3px 12px; border: 1px solid currentColor; border-radius: 99px; font-size: 13px; font-weight: 600; }
+.booking .stock-note { margin: 8px auto 0; max-width: 30em; text-align: center; font-size: 13px; line-height: 1.4; font-style: italic; }
 .booking a.primary { text-decoration: none; margin-top: 20px; }
 .booking .primary { border-radius: 24px; min-height: 48px; font-size: 14px; }
 @media (max-width: 360px) {

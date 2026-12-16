@@ -11,17 +11,19 @@ export const freeDeliveryFrom = 3;
 export const countCakes = (counts: number[]) => counts.reduce((a, b) => a + b, 0);
 
 // Stock du 24 décembre : 15 bûches, tous parfums et tous clients confondus.
-// Une demande à confirmer ou confirmée garde ses bûches ; annulée ou supprimée, elle les libère.
+// Seules les demandes acceptées par Ena (« Confirmée ») comptent. Rien n’est bloqué à 15 :
+// les demandes suivantes arrivent quand même et Ena décide si elle peut les prendre.
 export const maxCakes = 15;
 // Le compteur « Plus que X bûches » s’affiche dès le début, pour montrer que l’édition est limitée.
 export const lowStockFrom = maxCakes;
 export const cakesIn = (order: Pick<Order, "items">) => order.items.reduce((n, i) => n + i.quantity, 0);
-export const cakesHeld = (orders: Pick<Order, "kind" | "status" | "items">[]) =>
-  orders.reduce((n, o) => o.kind === "noel" && o.status !== "cancelled" ? n + cakesIn(o) : n, 0);
+export const cakesWith = (orders: Pick<Order, "kind" | "status" | "items">[], status: Order["status"]) =>
+  orders.reduce((n, o) => o.kind === "noel" && o.status === status ? n + cakesIn(o) : n, 0);
+export const cakesAccepted = (orders: Pick<Order, "kind" | "status" | "items">[]) => cakesWith(orders, "confirmed");
 export const remainingCakes = (orders: Pick<Order, "kind" | "status" | "items">[]) =>
-  Math.max(0, maxCakes - cakesHeld(orders));
-export const soldOutMessage = `Les ${maxCakes} bûches de Noël sont toutes réservées.`;
-export const fewLeftMessage = (left: number) => `Il ne reste que ${left} bûche${left > 1 ? "s" : ""}.`;
+  Math.max(0, maxCakes - cakesAccepted(orders));
+export const fullMessage = `Les ${maxCakes} bûches sont réservées. Votre demande reste possible, sous réserve d’acceptation par Ena.`;
+export const beyondMessage = (left: number) => `Au-delà de ${left} bûche${left > 1 ? "s" : ""}, votre demande est sous réserve d’acceptation par Ena.`;
 
 // Le 24 décembre est réservé aux bûches : pas de commande traiteur ce jour-là.
 export const closedCateringDates = ["2026-12-24"];

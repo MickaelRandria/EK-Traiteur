@@ -17,7 +17,6 @@ import {
   ChevronLeft,
 } from "lucide-react";
 import { Booking } from "./Booking";
-import { useRemainingCakes } from "../hooks/useRemainingCakes";
 import { recipes } from "./recipes";
 import { Viewer } from "./Viewer";
 import carte from "./assets/carte.jpg";
@@ -272,7 +271,6 @@ function App() {
     focusReturn.current = document.activeElement as HTMLElement;
     paper.current?.turn(1, () => show(i, layer));
   }
-  const soldOut = useRemainingCakes() === 0;
   function book() {
     setId(-1);
     setPanel("booking");
@@ -350,8 +348,7 @@ function App() {
               </button>
             </nav>
             <button className="reserve" onClick={book}>
-              {soldOut ? "Complet pour Noël 2026" : "Réserver"}
-              {!soldOut && <ArrowUpRight />}
+              Réserver<ArrowUpRight />
             </button>
           </div>
         </footer>
