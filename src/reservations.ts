@@ -50,11 +50,14 @@ export const formatPhone = (phone: string) => {
   return local ? ("0" + local).replace(/(\d{2})(?=\d)/g, "$1 ") : phone;
 };
 
-// Petit sondage facultatif après une commande de bûches : on recueille un avis pour de futures
-// éditions spéciales. Rien n’est ajouté à la commande, rien n’est à payer, aucune date.
+// Petit sondage facultatif après une commande de bûches : pour quelle occasion les clients
+// aimeraient retrouver Ena’s Kitchen. Rien n’est ajouté à la commande, rien n’est à payer.
+// Les anciennes réponses (galette, crêpes) restent dans le registre mais ne sont plus affichées.
 export const interestOptions = [
-  { id: "galette", label: "Une galette", short: "Galette" },
-  { id: "crepes", label: "Des crêpes", short: "Crêpes" },
+  { id: "saint-valentin", label: "Saint-Valentin", short: "Saint-Valentin" },
+  { id: "paques", label: "Pâques", short: "Pâques" },
+  { id: "fete-des-meres", label: "Fête des mères", short: "Fête des mères" },
+  { id: "anniversaires", label: "Anniversaires", short: "Anniversaires" },
 ] as const;
 export type Interest = typeof interestOptions[number]["id"];
 

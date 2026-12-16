@@ -116,7 +116,7 @@ function Inbox() {
   const pending = subset.filter(o => o.status === "pending").length;
   // Stock du 24 : seules les bûches acceptées comptent, quels que soient les filtres.
   const accepted = cakesWith(orders, "confirmed");
-  // Envies galette / crêpes, sur toutes les demandes.
+  // Sondage « prochaine occasion », sur toutes les demandes.
   const wishes = interestOptions.map(i => [i, orders.filter(o => o.interests?.includes(i.id)).length] as const);
   const waiting = cakesWith(orders, "pending");
   const left = maxCakes - accepted;
@@ -162,7 +162,7 @@ function Inbox() {
         </select>
       </div>
       {wishes.some(([, n]) => n) && <aside className="wishes">
-        <b>Sondage · prochaines éditions</b>
+        <b>Sondage · prochaine occasion</b>
         <div>{wishes.map(([i, n]) => i.short + " : " + n).join(" · ")}</div>
       </aside>}
       {!!cakes.size && <aside>
@@ -188,7 +188,7 @@ function Inbox() {
           {others(o).length > 0 && <p className="badge repeat">
             Même numéro : {others(o).map(x => x.reference + " (" + statuses[x.status].toLowerCase() + ")").join(", ")}</p>}
           {!!o.interests?.length && <p className="badge wish">
-            Avis : intéressé par {interestOptions.filter(i => o.interests!.includes(i.id)).map(i => i.short.toLowerCase()).join(", ")}</p>}
+            Avis : {interestOptions.filter(i => o.interests!.includes(i.id)).map(i => i.short).join(", ")}</p>}
           {o.email && <div>{o.email}</div>}
           <p><b>{formatEventDate(o.date)}</b><br/>
             {o.delivery ? "Livraison · " + o.address : o.kind === "noel" ? "Retrait · Bordeaux Centre" : "Retrait · Atelier"}</p>
