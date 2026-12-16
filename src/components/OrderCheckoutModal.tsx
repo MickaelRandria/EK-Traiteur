@@ -81,14 +81,15 @@ export const OrderCheckoutModal: React.FC<OrderCheckoutModalProps> = ({
 
     if (pending) return;
     onSending(true);
-    const orderNumber = await submit({
+    const receipt = await submit({
       kind: 'traiteur', name: customer.name, phone: customer.phone, email: customer.email,
       date: eventDate, delivery: deliveryType === 'delivery',
       address: deliveryType === 'delivery' ? customer.address : '', notes, event,
       items: cartItems.map(({item, quantity}) => ({id: item.id, quantity})),
     });
     onSending(false);
-    if (!orderNumber) return;
+    if (!receipt) return;
+    const orderNumber = receipt.reference;
 
     const newOrder: OrderSubmission = {
       orderNumber,

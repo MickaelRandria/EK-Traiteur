@@ -43,3 +43,5 @@ article p { margin: 6px 0; }
 ul { padding: 12px 0; border-block: 1px solid #eee6de; width: 100%; list-style: none; }
 article strong { margin-top: auto; }
 .controls { margin-top: 16px; }
+.badge { font-size: 13px; padding: 4px 10px; border-radius: 12px; background: #eee6de; }
+.badge.repeat { background: #faebce; color: #7c4700; }

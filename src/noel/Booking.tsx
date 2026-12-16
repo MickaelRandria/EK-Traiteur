@@ -1,45 +1,49 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Check, Minus, Plus } from "lucide-react";
 import { recipes } from "./recipes";
-import { closingTime, price, unitPrice, deliveryFee } from "../reservations";
-import { useReservation } from "../hooks/useReservation";
+import { closingTime, countCakes, deliveryFee, freeDeliveryFrom, partPrice, parts, price, secondPrice, unitPrice } from "../reservations";
+import { useReservation, type Receipt } from "../hooks/useReservation";
 
 type Props = { id: number; close: () => void; setSending: (busy: boolean) => void };
 
 export function Booking({ id, close, setSending }: Props) {
   const [counts, setCounts] = useState(recipes.map((_, i) => Number(i === id)));
   const [delivery, setDelivery] = useState(false);
-  const [reference, setReference] = useState("");
+  const [done, setDone] = useState<Receipt>();
   const receipt = useRef<HTMLHeadingElement>(null);
   const { submit, error, pending } = useReservation();
+  // Le serveur recalcule et confirme le total.
+  const count = countCakes(counts);
   const total = price(counts, delivery);
+  const saving = count * unitPrice + (delivery && count ? deliveryFee : 0) - total;
+  const freeDelivery = count >= freeDeliveryFrom;
   const closed = Date.now() >= closingTime;
   useLayoutEffect(() => {
-    if (reference) receipt.current?.focus();
-  }, [reference]);
+    if (done) receipt.current?.focus();
+  }, [done]);
 
   async function send(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (pending || !total || closed) return;
     const data = new FormData(e.currentTarget);
     setSending(true);
-    const ref = await submit({
+    const result = await submit({
       kind: "noel", counts, delivery,
       name: String(data.get("name")), phone: String(data.get("phone")),
       address: delivery ? String(data.get("address")) : "",
     });
     setSending(false);
-    if (ref) setReference(ref);
+    if (result) setDone(result);
   }
 
-  if (reference) return (
+  if (done) return (
     <div className="receipt">
       <Check aria-hidden="true" />
       <h2 id="modal-title" ref={receipt} tabIndex={-1}>Demande reçue</h2>
-      <p>Gardez votre référence <strong>{reference}</strong>.<br />
+      <p>Gardez votre référence <strong>{done.reference}</strong>.<br />
         Ena vous rappellera pour confirmer la disponibilité.</p>
       {recipes.map((r, i) => counts[i] > 0 && <div key={r.name}>{counts[i]} × {r.name}</div>)}
-      <p>24 décembre · {delivery ? "Livraison" : "Retrait à Bordeaux Centre"} · {total} €</p>
+      <p>24 décembre · {delivery ? "Livraison" : "Retrait à Bordeaux Centre avant 12 h"} · {done.total ?? total} €</p>
       <button className="primary" onClick={close}>Retour à la carte</button>
     </div>
   );
@@ -56,7 +60,9 @@ export function Booking({ id, close, setSending }: Props) {
     <form onSubmit={send} aria-busy={pending}>
       <div className="kicker">Noël 2026</div>
       <h2 id="modal-title">Réserver mes bûches</h2>
-      <p>{unitPrice} € les 8 parts · Jusqu’au 21 décembre</p>
+      <p>{partPrice} € la part · bûche de {parts} parts · Jusqu’au 21 décembre</p>
+      <p className="offer">Offre de l’appli : 2ᵉ bûche à −10 % ({secondPrice} €).
+        Dès {freeDeliveryFrom} bûches, la livraison est offerte.</p>
       <fieldset disabled={pending}>
         <legend className="sr">Mes bûches</legend>
         {recipes.map((r, i) => (
@@ -75,9 +81,9 @@ export function Booking({ id, close, setSending }: Props) {
       <fieldset disabled={pending} className="handover">
         <legend>Le 24 décembre</legend>
         <label><input type="radio" name="delivery" checked={!delivery} onChange={() => setDelivery(false)} />
-          Retrait <small>Bordeaux Centre</small></label>
+          Retrait avant 12 h <small>Bordeaux Centre</small></label>
         <label><input type="radio" name="delivery" checked={delivery} onChange={() => setDelivery(true)} />
-          Livraison <small>+{deliveryFee} €</small></label>
+          Livraison <small>{freeDelivery ? "offerte" : "+" + deliveryFee + " €"}</small></label>
       </fieldset>
       <fieldset className="details" disabled={pending}>
         <legend className="sr">Mes coordonnées</legend>
@@ -94,12 +100,13 @@ export function Booking({ id, close, setSending }: Props) {
       <p>Ena utilisera vos coordonnées pour vous confirmer la disponibilité.</p>
       {error && <p role="alert">{error}</p>}
       <div className="total">
-        <span>Total <strong>{total} €</strong></span>
+        <span>Total <strong>{total} €</strong>{saving > 0 && <small>{saving} € d’économie</small>}</span>
         <button type="submit" className="primary" disabled={!total || pending}>
           {pending ? "Envoi en cours…" : "Envoyer ma demande"}
         </button>
       </div>
-      {!total && <p>Choisissez au moins une bûche avec le bouton +.</p>}
+      {!total ? <p>Choisissez au moins une bûche avec le bouton +.</p> :
+        <p className="note">Offre valable pour les commandes passées dans l’appli. Le total est confirmé à l’envoi.</p>}
     </form>
   );
 }

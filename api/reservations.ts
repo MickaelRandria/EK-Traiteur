@@ -1,11 +1,12 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { get, put, BlobPreconditionFailedError } from "@vercel/blob";
-import { closingTime, price, statuses, type Order } from "../src/reservations.js";
+import { closingTime, normalizePhone, price, statuses, type Order } from "../src/reservations.js";
 import { recipes } from "../src/noel/recipes.js";
 import { MENU_DATA } from "../src/data/menuData.js";
 import { describeEvent, getMinEventDate, isQuoteItem, MIN_PIECES_PER_VARIETY, OCCASIONS, RECEPTION_FORMATS } from "../src/utils/order.js";
 
-type Entry = Order & { requestId: string };
+// source : empreinte salée de l’adresse IP, gardée seulement pour limiter les envois.
+type Entry = Order & { requestId: string; source?: string };
 const path = "reservations/commandes.json";
 
 async function loadOrders() {
@@ -31,7 +32,18 @@ function reply(data: object, status = 200) {
 }
 const error = (message: string, status = 400) => reply({ error: message }, status);
 const text = (value: unknown) => typeof value === "string" ? value.trim().replace(/\s+/g, " ") : "";
-const list = (orders: Entry[]) => reply({ orders: orders.map(({ requestId, ...order }) => order) });
+const list = (orders: Entry[]) => reply({ orders: orders.map(({ requestId, source, ...order }) => order) });
+const receipt = ({ reference, total, kind }: Entry, status = 200) =>
+  reply(kind === "noel" ? { reference, total } : { reference }, status);
+
+const MINUTE = 60_000;
+
+function sourceOf(request: Request) {
+  const ip = request.headers.get("x-real-ip") || request.headers.get("x-forwarded-for")?.split(",")[0];
+  const salt = process.env.ENA_ADMIN_SHA256;
+  if (!ip?.trim() || !salt) return undefined;
+  return createHash("sha256").update(salt + ip.trim()).digest("base64url").slice(0, 16);
+}
 
 function authorized(request: Request) {
   const secret = process.env.ENA_ADMIN_SHA256?.trim();
@@ -46,11 +58,11 @@ function parseOrder(data: Record<string, unknown>, now: number): Entry | Respons
     return error("Rouvrez la réservation et réessayez.");
   if (typeof delivery !== "boolean") return error("Choisissez le mode de remise.");
   const name = text(data.name);
-  const phone = text(data.phone).replace(/[ .()-]/g, "");
+  const phone = normalizePhone(text(data.phone));
   const address = delivery ? text(data.address) : "";
   if (name.length < 2 || name.length > 100 || !/\p{L}/u.test(name))
     return error("Indiquez votre nom.");
-  if (!/^(?:0[1-9]\d{8}|\+[1-9]\d{7,14}|00[1-9]\d{7,14})$/.test(phone))
+  if (!phone)
     return error("Vérifiez votre numéro de téléphone et son indicatif.");
   if (delivery && (address.length < 6 || address.length > 250))
     return error("Indiquez votre adresse complète avec la ville.");
@@ -63,6 +75,7 @@ function parseOrder(data: Record<string, unknown>, now: number): Entry | Respons
     if (!Array.isArray(counts) || counts.length !== recipes.length || !counts.some(Boolean) ||
         !counts.every(n => Number.isInteger(n) && n >= 0 && n <= 99)) return error("Vérifiez votre sélection.");
     const items = recipes.flatMap(({name}, i) => counts[i] ? [{name, quantity: counts[i]}] : []);
+    // Le total est toujours recalculé ici : le navigateur n’envoie que les quantités.
     return { ...common, kind: "noel", date: "2026-12-24", items, total: price(counts, delivery) };
   }
   const { date, items } = data;
@@ -115,16 +128,21 @@ export async function handle(request: Request, read = loadOrders, write = saveOr
   if (!body || typeof body !== "object") return error("Demande invalide.");
   const entry = method === "POST" ? parseOrder(body, now) : null;
   if (entry instanceof Response) return entry;
+  if (entry) entry.source = sourceOf(request);
   if (method === "PATCH" && (typeof body.status !== "string" || !Object.hasOwn(statuses, body.status))) return error("Statut inconnu.");
 
   for (let attempt = 0; attempt < 4; attempt++) {
     const { orders, etag } = await read();
     if (entry) {
       const existing = orders.find(item => item.requestId === entry.requestId);
-      if (existing) return reply({ reference: existing.reference });
+      if (existing) return receipt(existing);
       if (entry.kind === 'noel' && now >= closingTime) return error("Les réservations de Noël 2026 sont closes.", 410);
-      if (orders.filter(o => o.phone === entry.phone && now - o.created < 600_000).length >= 3)
-        return error("Plusieurs demandes ont déjà été reçues. Réessayez dans dix minutes.", 429);
+      const recent = orders.filter(o => now - o.created < 60 * MINUTE);
+      if (recent.filter(o => normalizePhone(o.phone) === entry.phone && now - o.created < 10 * MINUTE).length >= 3 ||
+          (entry.source && recent.filter(o => o.source === entry.source).length >= 6))
+        return error("Plusieurs demandes ont déjà été reçues. Réessayez plus tard ou appelez Ena.", 429);
+      if (recent.filter(o => now - o.created < 10 * MINUTE).length >= 60)
+        return error("Beaucoup de demandes arrivent en ce moment. Réessayez dans dix minutes.", 429);
       orders.unshift(entry);
     } else {
       const index = orders.findIndex(o => o.reference === body.reference);
@@ -134,7 +152,7 @@ export async function handle(request: Request, read = loadOrders, write = saveOr
     }
     try {
       await write(orders, etag);
-      return entry ? reply({ reference: entry.reference }, 201) : list(orders);
+      return entry ? receipt(entry, 201) : list(orders);
     } catch (reason) {
       if (etag && !(reason instanceof BlobPreconditionFailedError)) throw reason;
     }
