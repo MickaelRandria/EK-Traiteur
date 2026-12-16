@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { LockKeyhole, LogOut, Phone, RefreshCw, Trash2 } from "lucide-react";
-import { cakesWith, formatPhone, interestOptions, maxCakes, normalizePhone, statuses, type Order } from "../reservations";
+import { cakesWith, formatPhone, interestLabels, maxCakes, normalizePhone, statuses, type Order } from "../reservations";
 import { formatEventDate, formatPrice } from "../utils/order";
 import "./style.css";
 
@@ -117,7 +117,9 @@ function Inbox() {
   // Stock du 24 : seules les bûches acceptées comptent, quels que soient les filtres.
   const accepted = cakesWith(orders, "confirmed");
   // Sondage « prochaine occasion », sur toutes les demandes.
-  const wishes = interestOptions.map(i => [i, orders.filter(o => o.interests?.includes(i.id)).length] as const);
+  const wishes = Object.entries(interestLabels)
+    .map(([id, label]) => [label, orders.filter(o => o.interests?.includes(id as never)).length] as const)
+    .filter(([label, n]) => n || !label.includes("ancien"));
   const waiting = cakesWith(orders, "pending");
   const left = maxCakes - accepted;
   const cakes = new Map<string, number>();
@@ -163,7 +165,7 @@ function Inbox() {
       </div>
       {wishes.some(([, n]) => n) && <aside className="wishes">
         <b>Sondage · prochaine occasion</b>
-        <div>{wishes.map(([i, n]) => i.short + " : " + n).join(" · ")}</div>
+        <div>{wishes.map(([label, n]) => label + " : " + n).join(" · ")}</div>
       </aside>}
       {!!cakes.size && <aside>
         <b>Bûches confirmées · 24 décembre</b>
@@ -188,7 +190,7 @@ function Inbox() {
           {others(o).length > 0 && <p className="badge repeat">
             Même numéro : {others(o).map(x => x.reference + " (" + statuses[x.status].toLowerCase() + ")").join(", ")}</p>}
           {!!o.interests?.length && <p className="badge wish">
-            Avis : {interestOptions.filter(i => o.interests!.includes(i.id)).map(i => i.short).join(", ")}</p>}
+            Avis pour la suite : {o.interests.map(i => interestLabels[i] ?? i).join(", ")}</p>}
           {o.email && <div>{o.email}</div>}
           <p><b>{formatEventDate(o.date)}</b><br/>
             {o.delivery ? "Livraison · " + o.address : o.kind === "noel" ? "Retrait · Bordeaux Centre" : "Retrait · Atelier"}</p>

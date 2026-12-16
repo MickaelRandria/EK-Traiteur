@@ -60,6 +60,11 @@ export const interestOptions = [
   { id: "anniversaires", label: "Anniversaires", short: "Anniversaires" },
 ] as const;
 export type Interest = typeof interestOptions[number]["id"];
+// Libellés de toutes les réponses déjà enregistrées, anciennes comprises, pour l’espace Ena.
+export const interestLabels: Record<string, string> = {
+  ...Object.fromEntries(interestOptions.map(o => [o.id, o.short])),
+  galette: "Galette (ancien sondage)", crepes: "Crêpes (ancien sondage)",
+};
 
 export const statuses = {
   pending: "À confirmer",
