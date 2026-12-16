@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import { useReservation } from '../hooks/useReservation';
+import { closedCateringDates, closedCateringMessage } from '../reservations';
 import { CartItem, EventPlan, OrderSubmission } from '../types';
 import {
   describeEvent,
@@ -72,6 +73,10 @@ export const OrderCheckoutModal: React.FC<OrderCheckoutModalProps> = ({
     }
     if (getItemsBelowMinimum(cartItems).length > 0) {
       setError(`Minimum ${MIN_PIECES_PER_VARIETY} pièces par création : ajustez votre sélection.`);
+      return;
+    }
+    if (closedCateringDates.includes(eventDate)) {
+      setError(closedCateringMessage);
       return;
     }
     if (eventDate < minDate) {
@@ -192,12 +197,14 @@ export const OrderCheckoutModal: React.FC<OrderCheckoutModalProps> = ({
           <div>
             <label htmlFor="checkout-date" className="field-label">Date de l'événement</label>
             <input id="checkout-date" type="date" required min={minDate} value={eventDate} onChange={(e) => setEventDate(e.target.value)} className="field" />
-            <p className="text-[11px] text-muted mt-1.5">Au minimum {MIN_LEAD_DAYS} jours avant l'événement.</p>
+            {closedCateringDates.includes(eventDate)
+              ? <p role="alert" className="text-[12px] text-red-800 mt-1.5">{closedCateringMessage}</p>
+              : <p className="text-[11px] text-muted mt-1.5">Au minimum {MIN_LEAD_DAYS} jours avant l'événement. Fermé le 24 décembre.</p>}
           </div>
 
           <div role="radiogroup" aria-label="Service souhaité" className="grid grid-cols-2 gap-2">
             {([
-              ['delivery', 'Livraison', 'Bordeaux et alentours'],
+              ['delivery', 'Livraison', 'Bordeaux Métropole'],
               ['pickup', 'Retrait', "À l'atelier"],
             ] as const).map(([value, label, hint]) => {
               const active = deliveryType === value;

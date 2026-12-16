@@ -17,6 +17,7 @@ import {
   ChevronLeft,
 } from "lucide-react";
 import { Booking } from "./Booking";
+import { useRemainingCakes } from "../hooks/useRemainingCakes";
 import { recipes } from "./recipes";
 import { Viewer } from "./Viewer";
 import carte from "./assets/carte.jpg";
@@ -80,7 +81,7 @@ type SheetProps = {
 function Sheet({ side, open, book }: SheetProps) {
   const alt = side
     ? "Les croquis des trois bûches. Touchez une bûche ou une annotation pour voir sa composition."
-    : "Collection bûches 2026. Commandes ouvertes jusqu’au 21 décembre. Je m’occupe du dessert, vous profitez du moment ! 5 € la part, bûche de 8 parts. Dans l’appli, 2ᵉ bûche à −10 % et livraison offerte dès 3 bûches. Quantités limitées. Retrait le 24 décembre avant 12 h à Bordeaux Centre ou livraison, 5 €.";
+    : "Collection bûches 2026. Commandes ouvertes jusqu’au 21 décembre. Je m’occupe du dessert, vous profitez du moment ! 5 € la part, bûche de 8 parts. Dans l’appli, 2ᵉ bûche à −10 % et livraison offerte dès 3 bûches. Quantités limitées. Retrait le 24 décembre à Bordeaux Centre, horaire communiqué par message, ou livraison dans Bordeaux Métropole, 5 €.";
   return (
     <div className="sheet">
       <img draggable={false} src={sheets[side]} alt={alt} />
@@ -269,6 +270,7 @@ function App() {
     focusReturn.current = document.activeElement as HTMLElement;
     paper.current?.turn(1, () => show(i, layer));
   }
+  const soldOut = useRemainingCakes() === 0;
   function book() {
     setId(-1);
     setPanel("booking");
@@ -346,8 +348,8 @@ function App() {
               </button>
             </nav>
             <button className="reserve" onClick={book}>
-              Réserver
-              <ArrowUpRight />
+              {soldOut ? "Complet pour Noël 2026" : "Réserver"}
+              {!soldOut && <ArrowUpRight />}
             </button>
           </div>
         </footer>

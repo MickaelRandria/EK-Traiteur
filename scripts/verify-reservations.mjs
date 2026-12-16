@@ -4,6 +4,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright";
 import { existsSync } from "node:fs";
+import { BlobPreconditionFailedError } from "@vercel/blob";
 
 await mkdir("output", {recursive: true});
 await build({entryPoints:["api/reservations.ts"], bundle:true, platform:"node", format:"esm",
@@ -62,11 +63,15 @@ r = await post({...solo, requestId:"1".repeat(32)});
 assert.equal(r.total, 40);
 r = await post({...solo, counts:[2,2,0], requestId:"2".repeat(32)});
 assert.equal(r.total, 156); // 40 + 36 + 40 + 40
+// Libère le stock entre deux scénarios de prix (15 bûches au total).
+const free = () => rows.forEach(o => { if (o.kind === "noel") o.status = "cancelled"; });
+free();
 const address = "1 rue Exemple, Bordeaux";
 r = await post({...solo, phone:"0633333333", counts:[1,1,1], delivery:true, address, requestId:"7".repeat(32)});
 assert.equal(r.total, 116); // dès 3 bûches, livraison offerte
 r = await post({...solo, phone:"0644444444", counts:[0,2,0], delivery:true, address, requestId:"8".repeat(32)});
 assert.equal(r.total, 81); // 40 + 36 + 5 de livraison
+free();
 for (let i = 0; i < 6; i++)
   assert.equal((await request("POST",{...cake, phone:"070000000"+i, requestId:(i+3)+"0".repeat(31)},false,now,"203.0.113.7")).status, 201);
 assert.equal((await request("POST",{...cake, phone:"0700000009", requestId:"b0".repeat(16)},false,now,"203.0.113.7")).status, 429);
@@ -74,9 +79,51 @@ assert.equal((await request("POST",{...cake, phone:"0700000009", requestId:"b0".
 const listed = await (await request("GET", undefined, true)).json();
 assert.ok(listed.orders.every(o => !("source" in o) && !("requestId" in o)));
 assert.ok(rows.some(o => o.source));
+
+// Stock de 15 bûches et 24 décembre fermé au traiteur.
+rows = [];
+const stock = async () => (await handle(new Request("https://example.test/api/reservations?remaining"),read,write,now)).json();
+assert.deepEqual(await stock(), {remaining:15}); // aucune donnée client, sans code
+const all = {...cake, phone:"0655555555", counts:[5,5,5], requestId:"5a".repeat(16)};
+const big = await request("POST", all);
+assert.equal(big.status, 201); // une personne peut prendre les 15
+const bigReceipt = await big.json();
+assert.deepEqual(await stock(), {remaining:0});
+let refused = await request("POST", {...cake, phone:"0656565656", counts:[1,0,0], requestId:"5b".repeat(16)});
+assert.equal(refused.status, 409);
+assert.deepEqual(await refused.json(), {error:"Les 15 bûches de Noël sont toutes réservées.", remaining:0});
+assert.deepEqual(await (await request("POST", all)).json(), bigReceipt); // un renvoi garde sa référence
+assert.equal((await request("POST",{...classic, phone:"0657575757", requestId:"5c".repeat(16)})).status, 201); // traiteur ouvert
+refused = await request("POST",{...classic, phone:"0658585858", date:"2026-12-24", requestId:"5d".repeat(16)});
+assert.equal(refused.status, 400);
+assert.match((await refused.json()).error, /24 décembre/);
+await request("PATCH", {reference:bigReceipt.reference, status:"cancelled"}, true);
+assert.deepEqual(await stock(), {remaining:15}); // une annulation rouvre les places
+const most = await (await request("POST", {...all, phone:"0659595959", counts:[5,5,4], requestId:"5e".repeat(16)})).json();
+refused = await request("POST", {...cake, phone:"0650505050", counts:[2,0,0], requestId:"5f".repeat(16)});
+assert.equal(refused.status, 409);
+assert.equal((await refused.json()).error, "Il ne reste que 1 bûche.");
+let r2 = await request("PATCH", {reference:bigReceipt.reference, status:"confirmed"}, true);
+assert.equal(r2.status, 409); // réactiver une demande annulée alors que c’est complet
+assert.match((await r2.json()).error, /15 bûches et il en reste 1/);
+// Deux demandes simultanées pour la dernière bûche : une seule passe.
+const pause = () => new Promise(resolve => setTimeout(resolve, 5));
+const slowRead = async () => { const state = await read(); await pause(); return state; };
+const strictWrite = async (orders, etag) => {
+  await pause();
+  if (etag !== String(version)) throw new BlobPreconditionFailedError();
+  version++; rows = orders;
+};
+const race = await Promise.all(["0661616161","0662626262"].map((phone, i) =>
+  handle(new Request("https://example.test/api/reservations", {method:"POST", headers:{"content-type":"application/json"},
+    body:JSON.stringify({...cake, phone, counts:[0,1,0], requestId:(i ? "6b" : "6a").repeat(16)})}), slowRead, strictWrite, now)));
+assert.deepEqual(race.map(res => res.status).sort(), [201, 409]);
+assert.deepEqual(await stock(), {remaining:0});
+assert.ok(most.reference);
 rows = saved;
 console.log("API: auth, validation, cutoff, price, retries, status, deletion OK");
 console.log("Offre: 2ᵉ bûche −10 %, 4ᵉ bûche, livraison offerte dès 3, limites OK");
+console.log("Stock: 15 en une demande, 16ᵉ refusée, renvoi, annulation, réactivation, concurrence, traiteur le 24 OK");
 
 const chrome = "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const browser = await chromium.launch({executablePath:process.env.ATELIER_BROWSER || (existsSync(chrome)?chrome:undefined),
@@ -86,7 +133,7 @@ try {
   page.setDefaultTimeout(7500);
   const base = process.env.ATELIER_URL || "http://127.0.0.1:3002";
   if(!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(base)) throw Error("Local test only");
-  await page.route("**/api/reservations",async route=>{
+  await page.route("**/api/reservations*",async route=>{
     const req=route.request();
     const res=await handle(new Request(req.url(), {method:req.method(),headers:req.headers(),body:req.postData()}),read,write,now);
     await route.fulfill({status:res.status,contentType:"application/json",body:await res.text()});
@@ -124,6 +171,16 @@ try {
   await page.locator("button[type=submit]").tap();
   await page.locator(".receipt").waitFor();
   assert.equal(rows[0].total,45); // 1 bûche + livraison
+  // Complet : la carte reste consultable, le formulaire ne s’ouvre plus.
+  const before = rows;
+  rows = [{...rows[0], reference:"EK-PLEIN", items:[{name:"L’Intense", quantity:15}], status:"confirmed"}, ...rows];
+  await page.goto(base+"/noel.html");
+  await page.locator(".reserve", {hasText:"Complet pour Noël 2026"}).waitFor();
+  await page.locator(".reserve").tap();
+  await page.locator("#modal-title", {hasText:"Complet pour Noël 2026"}).waitFor();
+  assert.equal(await page.locator("form .step").count(), 0);
+  await page.screenshot({path:"output/complet.png"});
+  rows = before;
   await page.goto(base+"/ena.html");
   await page.locator("input").fill(key);
   await page.locator("form button").tap();

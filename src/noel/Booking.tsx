@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Check, Minus, Plus } from "lucide-react";
 import { recipes } from "./recipes";
-import { closingTime, countCakes, deliveryFee, freeDeliveryFrom, partPrice, parts, price, secondPrice, unitPrice } from "../reservations";
+import { closingTime, countCakes, deliveryFee, freeDeliveryFrom, lowStockFrom, partPrice, parts, price, secondPrice, unitPrice } from "../reservations";
 import { useReservation, type Receipt } from "../hooks/useReservation";
+import { refreshRemainingCakes, useRemainingCakes } from "../hooks/useRemainingCakes";
 
 type Props = { id: number; close: () => void; setSending: (busy: boolean) => void };
 
@@ -18,6 +19,9 @@ export function Booking({ id, close, setSending }: Props) {
   const saving = count * unitPrice + (delivery && count ? deliveryFee : 0) - total;
   const freeDelivery = count >= freeDeliveryFrom;
   const closed = Date.now() >= closingTime;
+  // Stock inconnu : pas de limite côté site, le serveur tranche.
+  const remaining = useRemainingCakes();
+  const full = remaining !== undefined && count >= remaining;
   useLayoutEffect(() => {
     if (done) receipt.current?.focus();
   }, [done]);
@@ -33,7 +37,10 @@ export function Booking({ id, close, setSending }: Props) {
       address: delivery ? String(data.get("address")) : "",
     });
     setSending(false);
-    if (result) setDone(result);
+    if (result) {
+      setDone(result);
+      void refreshRemainingCakes();
+    }
   }
 
   if (done) return (
@@ -43,7 +50,8 @@ export function Booking({ id, close, setSending }: Props) {
       <p>Gardez votre référence <strong>{done.reference}</strong>.<br />
         Ena vous rappellera pour confirmer la disponibilité.</p>
       {recipes.map((r, i) => counts[i] > 0 && <div key={r.name}>{counts[i]} × {r.name}</div>)}
-      <p>24 décembre · {delivery ? "Livraison" : "Retrait à Bordeaux Centre avant 12 h"} · {done.total ?? total} €</p>
+      <p>24 décembre · {delivery ? "Livraison" : "Retrait à Bordeaux Centre"} · {done.total ?? total} €</p>
+      {!delivery && <p className="note">L’horaire de retrait vous sera communiqué par message.</p>}
       <button className="primary" onClick={close}>Retour à la carte</button>
     </div>
   );
@@ -56,6 +64,16 @@ export function Booking({ id, close, setSending }: Props) {
     </>
   );
 
+  if (remaining === 0) return (
+    <>
+      <div className="kicker">Noël 2026</div>
+      <h2 id="modal-title">Complet pour Noël 2026</h2>
+      <p>Les bûches de Noël sont toutes réservées. Merci pour votre enthousiasme !</p>
+      <p>La carte reste consultable et la carte traiteur est ouverte.</p>
+      <a className="primary" href="/">Voir la carte traiteur</a>
+    </>
+  );
+
   return (
     <form onSubmit={send} aria-busy={pending}>
       <div className="kicker">Noël 2026</div>
@@ -63,6 +81,8 @@ export function Booking({ id, close, setSending }: Props) {
       <p>{partPrice} € la part · bûche de {parts} parts · Jusqu’au 21 décembre</p>
       <p className="offer">Offre de l’appli : 2ᵉ bûche à −10 % ({secondPrice} €).
         Dès {freeDeliveryFrom} bûches, la livraison est offerte.</p>
+      {remaining !== undefined && remaining <= lowStockFrom &&
+        <p className="stock">Plus que {remaining} bûche{remaining > 1 ? "s" : ""}</p>}
       <fieldset disabled={pending}>
         <legend className="sr">Mes bûches</legend>
         {recipes.map((r, i) => (
@@ -72,7 +92,7 @@ export function Booking({ id, close, setSending }: Props) {
               <button type="button" className="circle" aria-label={"Retirer " + r.name} disabled={!counts[i]}
                 onClick={() => setCounts(counts.map((v, j) => j === i ? v - 1 : v))}><Minus /></button>
               <output>{counts[i]}</output>
-              <button type="button" className="circle" aria-label={"Ajouter " + r.name} disabled={counts[i] >= 99}
+              <button type="button" className="circle" aria-label={"Ajouter " + r.name} disabled={counts[i] >= 99 || full}
                 onClick={() => setCounts(counts.map((v, j) => j === i ? v + 1 : v))}><Plus /></button>
             </div>
           </div>
@@ -81,9 +101,9 @@ export function Booking({ id, close, setSending }: Props) {
       <fieldset disabled={pending} className="handover">
         <legend>Le 24 décembre</legend>
         <label><input type="radio" name="delivery" checked={!delivery} onChange={() => setDelivery(false)} />
-          Retrait avant 12 h <small>Bordeaux Centre</small></label>
+          Retrait <small>Bordeaux Centre · horaire communiqué par message</small></label>
         <label><input type="radio" name="delivery" checked={delivery} onChange={() => setDelivery(true)} />
-          Livraison <small>{freeDelivery ? "offerte" : "+" + deliveryFee + " €"}</small></label>
+          Livraison <small>Bordeaux Métropole · {freeDelivery ? "offerte" : "+" + deliveryFee + " €"}</small></label>
       </fieldset>
       <fieldset className="details" disabled={pending}>
         <legend className="sr">Mes coordonnées</legend>

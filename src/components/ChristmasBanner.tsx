@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { ArrowDown, ArrowRight } from 'lucide-react';
-import { closingTime, deliveryFee, freeDeliveryFrom, partPrice, parts } from '../reservations';
+import { closingTime, deliveryFee, freeDeliveryFrom, lowStockFrom, partPrice, parts } from '../reservations';
+import { useRemainingCakes } from '../hooks/useRemainingCakes';
 import croquis from '../noel/assets/croquis.jpg';
 import './christmas-home.css';
 
@@ -46,7 +47,9 @@ function Slice({ index }: { index: number }) {
 
 export function ChristmasLink({ index, title = 'Bûches de Noël', detail = 'Voir la carte et réserver' }: { index?: number; title?: string; detail?: string }) {
   const active = useContext(ChristmasContext);
+  const soldOut = useRemainingCakes() === 0;
   if (!active) return null;
+  if (soldOut) detail = 'Complet pour Noël 2026 · voir la carte';
   return (
     <a className="christmas-link" href="/noel.html">
       <span className="christmas-slices" aria-hidden="true">
@@ -75,6 +78,8 @@ function ChristmasCards() {
 }
 
 export function ChristmasBanner({ onBrowse }: { onBrowse: () => void }) {
+  const remaining = useRemainingCakes();
+  const soldOut = remaining === 0;
   return (
     <section className="christmas-home" aria-label="Collection de Noël">
       <a className="christmas-banner" href="/noel.html">
@@ -95,11 +100,13 @@ export function ChristmasBanner({ onBrowse }: { onBrowse: () => void }) {
         <h1>Les bûches <em>de Noël</em></h1>
         <ChristmasCards />
         <span className="christmas-info">
-          <span className="christmas-price">{partPrice} € la part · bûche de {parts} parts</span>
-          <span>Réservations jusqu’au <b>21 décembre</b></span>
+          <span className="christmas-price">{soldOut ? 'Complet pour Noël 2026' : `${partPrice} € la part · bûche de ${parts} parts`}</span>
+          {soldOut ? <span>Merci ! Toutes les bûches sont réservées.</span>
+            : remaining !== undefined && remaining <= lowStockFrom ? <span>Plus que <b>{remaining} bûche{remaining > 1 ? 's' : ''}</b> · jusqu’au 21 décembre</span>
+            : <span>Réservations jusqu’au <b>21 décembre</b></span>}
         </span>
-        <span className="christmas-action">Voir la carte et réserver <ArrowRight size={20} strokeWidth={1.5} /></span>
-        <span className="christmas-pickup">Le 24 décembre · Retrait avant 12 h<br /> à Bordeaux Centre ou livraison (+{deliveryFee} €, offerte dès {freeDeliveryFrom} bûches)</span>
+        <span className="christmas-action">{soldOut ? 'Voir la carte' : 'Voir la carte et réserver'} <ArrowRight size={20} strokeWidth={1.5} /></span>
+        {!soldOut && <span className="christmas-pickup">Le 24 décembre · Retrait à Bordeaux Centre (horaire par message)<br /> ou livraison Bordeaux Métropole (+{deliveryFee} €, offerte dès {freeDeliveryFrom} bûches)</span>}
       </a>
       <button type="button" className="catering-link" onClick={onBrowse}>Explorer la carte traiteur <ArrowDown size={16} /></button>
     </section>
