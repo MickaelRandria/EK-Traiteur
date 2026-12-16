@@ -1,16 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import { Check, Minus, Plus } from "lucide-react";
+import { Cake, Check, Egg, Flower2, Heart, Minus, Plus, type LucideIcon } from "lucide-react";
 import { recipes } from "./recipes";
 import { beyondMessage, closingTime, countCakes, fullMessage, interestOptions, type Interest, deliveryFee, freeDeliveryFrom, lowStockFrom, partPrice, parts, price, unitPrice } from "../reservations";
 import { useReservation, type Receipt } from "../hooks/useReservation";
 import { refreshRemainingCakes, useRemainingCakes } from "../hooks/useRemainingCakes";
 import { step } from "../analytics";
-import galette from "./assets/galette.png";
-import crepes from "./assets/crepes.png";
+const icons: Record<Interest, LucideIcon> = { "saint-valentin": Heart, paques: Egg, "fete-des-meres": Flower2, anniversaires: Cake };
 
-const drawings: Record<Interest, string> = { galette, crepes };
-
-// Sondage facultatif, après la commande : un simple avis pour de futures éditions spéciales.
+// Sondage facultatif, après la commande : pour quelle occasion retrouver Ena’s Kitchen.
 // Rien n’est coché d’avance, rien n’est ajouté à la commande, rien n’est à payer.
 function Interests({ reference, requestId }: { reference: string; requestId: string }) {
   const [chosen, setChosen] = useState<Interest[]>([]);
@@ -37,20 +34,19 @@ function Interests({ reference, requestId }: { reference: string; requestId: str
   return (
     <form className="interests" onSubmit={send} aria-busy={sending}>
       <span className="survey">Petit sondage · facultatif</span>
-      <h3>Et pour les prochaines éditions&nbsp;?</h3>
-      <p>Si Ena’s Kitchen proposait une édition spéciale, une galette ou des crêpes
-        vous donneraient-elles envie&nbsp;? Si oui, lesquelles&nbsp;?</p>
+      <h3>Et la prochaine fois&nbsp;?</h3>
+      <p>Pour quelle occasion aimeriez-vous retrouver Ena’s Kitchen&nbsp;? Plusieurs choix possibles.</p>
       <div className="choices">
-        {interestOptions.map(o => (
+        {interestOptions.map(o => { const Icon = icons[o.id]; return (
           <label key={o.id}>
-            <img src={drawings[o.id]} alt="" width="120" height="120" />
+            <Icon aria-hidden="true" strokeWidth={1.4} />
             <span>
               <input type="checkbox" checked={chosen.includes(o.id)} disabled={sending}
                 onChange={e => setChosen(e.target.checked ? [...chosen, o.id] : chosen.filter(c => c !== o.id))} />
               {o.label}
             </span>
           </label>
-        ))}
+        ); })}
       </div>
       <button className="secondary" disabled={!chosen.length || sending}>
         {sending ? "Envoi…" : "Donner mon avis"}</button>

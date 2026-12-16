@@ -91,13 +91,13 @@ assert.equal(big.status, 201); // une personne peut prendre les 15
 const bigReceipt = await big.json();
 assert.deepEqual(await stock(), {remaining:15}); // à confirmer : ne compte pas encore
 // Envies : seulement avec la bonne référence et le bon requestId.
-const wish = data => request("POST", {reference:bigReceipt.reference, requestId:all.requestId, interests:["galette"], ...data});
+const wish = data => request("POST", {reference:bigReceipt.reference, requestId:all.requestId, interests:["paques"], ...data});
 assert.equal((await wish({requestId:"5b".repeat(16)})).status, 404);
 assert.equal((await wish({reference:"EK-0000000000"})).status, 404);
-for (const interests of [[], ["pizza"], ["galette","galette"], "galette", [1]])
+for (const interests of [[], ["pizza"], ["galette"], ["paques","paques"], "paques", [1]])
   assert.equal((await wish({interests})).status, 400);
-assert.equal((await wish({interests:["crepes","galette"]})).status, 200);
-assert.deepEqual(rows.find(o => o.reference === bigReceipt.reference).interests, ["galette","crepes"]);
+assert.equal((await wish({interests:["anniversaires","saint-valentin"]})).status, 200);
+assert.deepEqual(rows.find(o => o.reference === bigReceipt.reference).interests, ["saint-valentin","anniversaires"]);
 assert.equal(cakesHeldAfterWish(), 15); // la réponse ne touche pas aux quantités
 assert.equal((await request("PATCH", {reference:bigReceipt.reference, status:"confirmed"}, true)).status, 200);
 assert.deepEqual(await stock(), {remaining:0}); // Ena accepte : le compteur descend
@@ -169,10 +169,10 @@ try {
   assert.equal(rows[0].total,45); // 1 bûche + livraison
   const like = page.locator(".interests button");
   assert.equal(await like.isDisabled(), true); // rien de coché d’avance
-  await page.locator(".interests label", {hasText:"Une galette"}).tap();
+  await page.locator(".interests label", {hasText:"Pâques"}).tap();
   await like.tap();
   await page.getByText("Merci pour votre avis !").waitFor();
-  assert.deepEqual(rows[0].interests, ["galette"]);
+  assert.deepEqual(rows[0].interests, ["paques"]);
   // 15 bûches acceptées : le formulaire reste ouvert, la demande est sous réserve d’acceptation.
   const before = rows;
   rows = [{...rows[0], reference:"EK-PLEIN", items:[{name:"L’Intense", quantity:13}], status:"confirmed"}, ...rows];
@@ -193,8 +193,8 @@ try {
   await page.locator("form button").tap();
   await page.locator("article").first().waitFor();
   assert.equal(await page.locator("article").count(),2);
-  assert.match(await page.locator(".wishes").innerText(), /Galette : 1 · Crêpes : 0/);
-  assert.match(await page.locator("article").first().innerText(), /Avis : intéressé par galette/);
+  assert.match(await page.locator(".wishes").innerText(), /Saint-Valentin : 0 · Pâques : 1 · Fête des mères : 0 · Anniversaires : 0/);
+  assert.match(await page.locator("article").first().innerText(), /Avis : Pâques/);
   assert.match(await page.locator(".stock").innerText(), /0 sur 15 bûches acceptées[\s\S]*15 restantes sur le site · 1 en attente de réponse/);
   await page.locator("article select").first().selectOption("confirmed");
   await page.locator("aside").first().waitFor();
@@ -215,5 +215,5 @@ try {
   assert.match(await page.locator("article").innerText(),/48,00/);
   console.log("Tap, delivery, receipt, admin sign-in, filters and quantities OK");
   console.log("Demandes: compteur sur 15, à confirmer en premier, actualisation automatique OK");
-  console.log("Sondage: facultatif, galette enregistrée, total sur la page des demandes OK");
+  console.log("Sondage: facultatif, occasion enregistrée, total sur la page des demandes OK");
 } finally { await browser.close(); }
