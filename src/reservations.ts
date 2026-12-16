@@ -13,7 +13,8 @@ export const countCakes = (counts: number[]) => counts.reduce((a, b) => a + b, 0
 // Stock du 24 décembre : 15 bûches, tous parfums et tous clients confondus.
 // Une demande à confirmer ou confirmée garde ses bûches ; annulée ou supprimée, elle les libère.
 export const maxCakes = 15;
-export const lowStockFrom = 9;
+// Le compteur « Plus que X bûches » s’affiche dès le début, pour montrer que l’édition est limitée.
+export const lowStockFrom = maxCakes;
 export const cakesIn = (order: Pick<Order, "items">) => order.items.reduce((n, i) => n + i.quantity, 0);
 export const cakesHeld = (orders: Pick<Order, "kind" | "status" | "items">[]) =>
   orders.reduce((n, o) => o.kind === "noel" && o.status !== "cancelled" ? n + cakesIn(o) : n, 0);
