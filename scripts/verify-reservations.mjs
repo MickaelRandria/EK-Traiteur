@@ -187,7 +187,7 @@ try {
   assert.equal(await like.isDisabled(), true); // rien de coché d’avance
   await page.locator(".interests label", {hasText:"Une galette"}).tap();
   await like.tap();
-  await page.getByText("C’est noté.").waitFor();
+  await page.getByText("Merci pour votre avis !").waitFor();
   assert.deepEqual(rows[0].interests, ["galette"]);
   // Complet : la carte reste consultable, le formulaire ne s’ouvre plus.
   const before = rows;
@@ -205,7 +205,7 @@ try {
   await page.locator("article").first().waitFor();
   assert.equal(await page.locator("article").count(),2);
   assert.match(await page.locator(".wishes").innerText(), /Galette : 1 · Crêpes : 0/);
-  assert.match(await page.locator("article").first().innerText(), /Envie : galette/);
+  assert.match(await page.locator("article").first().innerText(), /Avis : intéressé par galette/);
   assert.match(await page.locator(".stock").innerText(), /1 sur 15 bûches réservées[\s\S]*dont 1 à confirmer · 14 restantes/);
   await page.locator("article select").first().selectOption("confirmed");
   await page.locator("aside").first().waitFor();
@@ -226,5 +226,5 @@ try {
   assert.match(await page.locator("article").innerText(),/48,00/);
   console.log("Tap, delivery, receipt, admin sign-in, filters and quantities OK");
   console.log("Demandes: compteur sur 15, à confirmer en premier, actualisation automatique OK");
-  console.log("Envies: facultatives, galette enregistrée, total sur la page des demandes OK");
+  console.log("Sondage: facultatif, galette enregistrée, total sur la page des demandes OK");
 } finally { await browser.close(); }
