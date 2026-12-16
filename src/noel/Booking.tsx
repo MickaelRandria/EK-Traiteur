@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Check, Minus, Plus } from "lucide-react";
 import { recipes } from "./recipes";
-import { closingTime, countCakes, interestOptions, type Interest, deliveryFee, freeDeliveryFrom, lowStockFrom, partPrice, parts, price, secondPrice, unitPrice } from "../reservations";
+import { closingTime, countCakes, interestOptions, type Interest, deliveryFee, freeDeliveryFrom, lowStockFrom, partPrice, parts, price, unitPrice } from "../reservations";
 import { useReservation, type Receipt } from "../hooks/useReservation";
 import { refreshRemainingCakes, useRemainingCakes } from "../hooks/useRemainingCakes";
 import { step } from "../analytics";
@@ -137,19 +137,15 @@ export function Booking({ id, close, setSending }: Props) {
       <div className="kicker">Noël 2026</div>
       <h2 id="modal-title">Réserver mes bûches</h2>
       <p>{partPrice} € la part · bûche de {parts} parts · Jusqu’au 21 décembre</p>
-      {/* L’offre se débloque sous les yeux du client : chaque palier s’allume quand il est atteint. */}
-      <ul className="perks" aria-label="Offre de l’appli">
-        <li key={"second" + (count >= 2)} className={count >= 2 ? "on" : ""}>
-          {count >= 2 ? <><Check aria-hidden="true" />2ᵉ bûche à −10 % · {unitPrice - secondPrice} € de moins</>
-            : <>Ajoutez une 2ᵉ bûche : −10 %</>}
-        </li>
+      {/* L’offre se débloque sous les yeux du client : le palier s’allume quand il est atteint. */}
+      <ul className="perks" aria-label="Offre">
         <li key={"delivery" + freeDelivery} className={freeDelivery ? "on" : ""}>
           {freeDelivery ? <><Check aria-hidden="true" />Livraison offerte</>
             : <>Dès {freeDeliveryFrom} bûches : livraison offerte</>}
         </li>
       </ul>
       <p className="sr" aria-live="polite">
-        {[count >= 2 && "Remise de 10 % appliquée sur la 2ᵉ bûche.", freeDelivery && "Livraison offerte."].filter(Boolean).join(" ")}
+        {freeDelivery ? "Livraison offerte." : ""}
       </p>
       {remaining !== undefined && remaining <= lowStockFrom &&
         <p className="stock">Plus que {remaining} bûche{remaining > 1 ? "s" : ""}</p>}
