@@ -5,9 +5,7 @@ export const partPrice = 5;
 export const unitPrice = parts * partPrice;
 export const deliveryFee = 5;
 
-// Offre de l’appli, dans une même commande : la 2ᵉ bûche à −10 % (36 €),
-// les suivantes au prix habituel. Dès 3 bûches, la livraison est offerte.
-export const secondPrice = 36;
+// Toutes les bûches au même prix. Dès 3 bûches dans une même commande, la livraison est offerte.
 export const freeDeliveryFrom = 3;
 
 export const countCakes = (counts: number[]) => counts.reduce((a, b) => a + b, 0);
@@ -31,9 +29,7 @@ export const deliveryCost = (count: number) => count && count < freeDeliveryFrom
 
 export function price(counts: number[], delivery: boolean) {
   const count = countCakes(counts);
-  let total = 0;
-  for (let i = 0; i < count; i++) total += i === 1 ? secondPrice : unitPrice;
-  return total + (delivery ? deliveryCost(count) : 0);
+  return count * unitPrice + (delivery ? deliveryCost(count) : 0);
 }
 
 // Un même numéro s’écrit 06…, +33 6…, 0033 6… ou +33 06… : on garde une seule forme (+33612345678).

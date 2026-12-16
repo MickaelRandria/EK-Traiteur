@@ -82,7 +82,7 @@ type SheetProps = {
 function Sheet({ side, open, book }: SheetProps) {
   const alt = side
     ? "Les croquis des trois bûches. Touchez une bûche ou une annotation pour voir sa composition."
-    : "Collection bûches 2026. Commandes ouvertes jusqu’au 21 décembre. Je m’occupe du dessert, vous profitez du moment ! 5 € la part, bûche de 8 parts. Dans l’appli, 2ᵉ bûche à −10 % et livraison offerte dès 3 bûches. Quantités limitées. Retrait le 24 décembre à Bordeaux Centre, horaire communiqué par message, ou livraison dans Bordeaux Métropole, 5 €.";
+    : "Collection bûches 2026. Commandes ouvertes jusqu’au 21 décembre. Je m’occupe du dessert, vous profitez du moment ! 5 € la part, bûche de 8 parts. Livraison offerte dès 3 bûches. Quantités limitées. Retrait le 24 décembre à Bordeaux Centre, horaire communiqué par message, ou livraison dans Bordeaux Métropole, 5 €.";
   return (
     <div className="sheet">
       <img draggable={false} src={sheets[side]} alt={alt} />

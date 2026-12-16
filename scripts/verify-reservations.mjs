@@ -35,7 +35,7 @@ const result = await (await request("POST",cake)).json();
 assert.deepEqual(Object.keys(result),["reference","total"]);
 assert.deepEqual(await (await request("POST",cake)).json(), result);
 assert.equal(rows.length,1);
-assert.equal(rows[0].total,76); // 40 + 36 (2ᵉ à −10 %), le total envoyé par le client est ignoré
+assert.equal(rows[0].total,80); // 2 × 40, sans remise ; le total envoyé par le client est ignoré
 assert.equal(rows[0].phone,"+33600000000");
 const classic = {...cake, requestId:"b".repeat(32), kind:"traiteur",date:"2026-12-20",
   items:[{id:"bao-poulet",quantity:30}],event:{guests:15,occasion:"mariage",format:"dinatoire"}};
@@ -51,11 +51,11 @@ const saved = structuredClone(rows);
 const post = async (data, ip) => (await request("POST", data, false, now, ip)).json();
 const trio = {...cake, phone:"+33 6 11 22 33 44", counts:[1,1,1], requestId:"c".repeat(32)};
 let r = await post(trio);
-assert.equal(r.total, 116); // 40 + 36 + 40
+assert.equal(r.total, 120); // 3 × 40
 r = await post({...trio, phone:"06.11.22.33.44", requestId:"d".repeat(32)});
-assert.equal(r.total, 116);
+assert.equal(r.total, 120);
 r = await post({...trio, phone:"0033611223344", counts:[2,0,0], requestId:"e".repeat(32)});
-assert.equal(r.total, 76);
+assert.equal(r.total, 80);
 assert.equal((await request("POST",{...trio, phone:"+330611223344", requestId:"9".repeat(32)})).status, 429);
 const solo = {...cake, phone:"0622222222", counts:[0,1,0], requestId:"f".repeat(32)};
 const first = await post(solo);
@@ -64,15 +64,15 @@ await request("PATCH", {reference:first.reference, status:"cancelled"}, true);
 r = await post({...solo, requestId:"1".repeat(32)});
 assert.equal(r.total, 40);
 r = await post({...solo, counts:[2,2,0], requestId:"2".repeat(32)});
-assert.equal(r.total, 156); // 40 + 36 + 40 + 40
+assert.equal(r.total, 160); // 4 × 40
 // Libère le stock entre deux scénarios de prix (15 bûches au total).
 const free = () => rows.forEach(o => { if (o.kind === "noel") o.status = "cancelled"; });
 free();
 const address = "1 rue Exemple, Bordeaux";
 r = await post({...solo, phone:"0633333333", counts:[1,1,1], delivery:true, address, requestId:"7".repeat(32)});
-assert.equal(r.total, 116); // dès 3 bûches, livraison offerte
+assert.equal(r.total, 120); // dès 3 bûches, livraison offerte
 r = await post({...solo, phone:"0644444444", counts:[0,2,0], delivery:true, address, requestId:"8".repeat(32)});
-assert.equal(r.total, 81); // 40 + 36 + 5 de livraison
+assert.equal(r.total, 85); // 2 × 40 + 5 de livraison
 free();
 for (let i = 0; i < 6; i++)
   assert.equal((await request("POST",{...cake, phone:"070000000"+i, requestId:(i+3)+"0".repeat(31)},false,now,"203.0.113.7")).status, 201);
@@ -133,7 +133,7 @@ assert.deepEqual(await stock(), {remaining:0});
 assert.ok(most.reference);
 rows = saved;
 console.log("API: auth, validation, cutoff, price, retries, status, deletion OK");
-console.log("Offre: 2ᵉ bûche −10 %, 4ᵉ bûche, livraison offerte dès 3, limites OK");
+console.log("Prix: 40 € la bûche sans remise, livraison offerte dès 3, limites OK");
 console.log("Envies: mauvaise référence ou requestId refusés, valeurs contrôlées OK");
 console.log("Stock: 15 en une demande, 16ᵉ refusée, renvoi, annulation, réactivation, concurrence, traiteur le 24 OK");
 
