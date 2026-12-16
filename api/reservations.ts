@@ -46,7 +46,7 @@ function sourceOf(request: Request) {
   return createHash("sha256").update(salt + ip.trim()).digest("base64url").slice(0, 16);
 }
 
-function authorized(request: Request) {
+export function authorized(request: Request) {
   const secret = process.env.ENA_ADMIN_SHA256?.trim();
   const key = request.headers.get("authorization")?.match(/^Bearer ([\w-]{24,128})$/)?.[1];
   if (!key || !secret || !/^[a-f0-9]{64}$/.test(secret)) return false;
