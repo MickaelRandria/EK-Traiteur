@@ -17,8 +17,9 @@ import {
   ChevronLeft,
   Instagram,
 } from "lucide-react";
-import { instagramDM } from "../reservations";
+import { closingTime, instagramDM } from "../reservations";
 import { Booking } from "./Booking";
+import { Depart } from "./Depart";
 import { recipes } from "./recipes";
 import { Viewer } from "./Viewer";
 import carte from "./assets/carte.jpg";
@@ -36,7 +37,18 @@ import {
   unlockSound,
   pulse,
 } from "./feedback";
-type Panel = "viewer" | "booking" | "zoom" | "settings";
+type Panel = "viewer" | "booking" | "zoom" | "settings" | "depart";
+
+// Pop-in de départ : une seule fois par appareil, quand on ferme le formulaire
+// après au moins 5 secondes, sans avoir envoyé de demande, tant que les commandes sont ouvertes.
+const DEPART_SEEN = "ek-depart-vu";
+const DEPART_AFTER = 5000;
+function departAlreadySeen() {
+  try { return !!localStorage.getItem(DEPART_SEEN); } catch { return true; }
+}
+function markDepartSeen() {
+  try { localStorage.setItem(DEPART_SEEN, "1"); } catch { /* navigation privée */ }
+}
 const sheets = [carte, croquis];
 const titles = ["La carte", "Les croquis"];
 type Box = [number, number, number, number];
@@ -212,6 +224,11 @@ function App() {
   const paper = useRef<ReturnType<typeof bindPaper> | null>(null);
   const exit = useRef<null | (() => void)>(null);
   const focusReturn = useRef<HTMLElement | null>(null);
+  const bookingOpened = useRef(0);
+  const booked = useRef(false);
+  useEffect(() => {
+    if (panel === "booking") bookingOpened.current = Date.now();
+  }, [panel]);
   useLayoutEffect(() => {
     paper.current = bindPaper(rail.current!, setPage);
     const fullscreen = () => setFull(!!document.fullscreenElement);
@@ -259,6 +276,13 @@ function App() {
     if (sending) return;
     if (panel === "viewer" && exit.current) {
       exit.current();
+      return;
+    }
+    const now = Date.now();
+    if (panel === "booking" && !booked.current && now < closingTime &&
+        now - bookingOpened.current >= DEPART_AFTER && !departAlreadySeen()) {
+      markDepartSeen();
+      setPanel("depart");
       return;
     }
     setPanel(null);
@@ -384,7 +408,9 @@ function App() {
               book={() => setPanel("booking")}
             />
           )}
-          {panel === "booking" && <Booking id={id} close={close} setSending={setSending} />}
+          {panel === "booking" && <Booking id={id} close={close} setSending={setSending}
+            sent={() => { booked.current = true; }} />}
+          {panel === "depart" && <Depart close={close} />}
           {panel === "zoom" && (
             <div ref={zoom} className="pan">
               <h2 className="sr" id="modal-title">

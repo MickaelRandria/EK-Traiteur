@@ -101,7 +101,7 @@ export function ChristmasBanner({ onBrowse }: { onBrowse: () => void }) {
         <ChristmasCards />
         <span className="christmas-info">
           <span className="christmas-price">{`${partPrice} € la part · bûche de ${parts} parts`}</span>
-          {soldOut ? <span>Les 15 bûches sont réservées · nouvelles demandes <b>sous réserve d’acceptation</b></span>
+          {soldOut ? <span>Toutes les bûches sont réservées · nouvelles demandes <b>sous réserve d’acceptation</b></span>
             : remaining !== undefined && remaining <= lowStockFrom ? <span>Plus que <b>{remaining} bûche{remaining > 1 ? 's' : ''}</b> · jusqu’au 21 décembre</span>
             : <span>Réservations jusqu’au <b>21 décembre</b></span>}
         </span>

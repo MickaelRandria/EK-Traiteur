@@ -62,9 +62,9 @@ function Interests({ reference, requestId }: { reference: string; requestId: str
   );
 }
 
-type Props = { id: number; close: () => void; setSending: (busy: boolean) => void };
+type Props = { id: number; close: () => void; setSending: (busy: boolean) => void; sent: () => void };
 
-export function Booking({ id, close, setSending }: Props) {
+export function Booking({ id, close, setSending, sent }: Props) {
   const [counts, setCounts] = useState(recipes.map((_, i) => Number(i === id)));
   const [delivery, setDelivery] = useState(false);
   const [done, setDone] = useState<Receipt>();
@@ -95,6 +95,7 @@ export function Booking({ id, close, setSending }: Props) {
     });
     setSending(false);
     if (result) {
+      sent();
       step("/noel/demande-envoyee");
       setDone(result);
       void refreshRemainingCakes();
@@ -143,7 +144,7 @@ export function Booking({ id, close, setSending }: Props) {
       {remaining === 0 ? <p className="stock-note" role="status">{fullMessage}</p>
         : remaining !== undefined && remaining <= lowStockFrom &&
           <p className="stock">Plus que {remaining} bûche{remaining > 1 ? "s" : ""}</p>}
-      {!!remaining && count > remaining && <p className="stock-note" role="status">{beyondMessage(remaining)}</p>}
+      {!!remaining && remaining <= lowStockFrom && count > remaining && <p className="stock-note" role="status">{beyondMessage(remaining)}</p>}
       <fieldset disabled={pending}>
         <legend className="sr">Mes bûches</legend>
         {recipes.map((r, i) => (

@@ -18,15 +18,16 @@ export const countCakes = (counts: number[]) => counts.reduce((a, b) => a + b, 0
 // Seules les demandes acceptées par Ena (« Confirmée ») comptent. Rien n’est bloqué à 15 :
 // les demandes suivantes arrivent quand même et Ena décide si elle peut les prendre.
 export const maxCakes = 15;
-// Le compteur « Plus que X bûches » s’affiche dès le début, pour montrer que l’édition est limitée.
-export const lowStockFrom = maxCakes;
+// Le compteur « Plus que X bûches » ne s’affiche qu’à partir de 5 bûches restantes ou moins.
+// Au-dessus, aucun chiffre n’est montré au public (ni restant, ni total).
+export const lowStockFrom = 5;
 export const cakesIn = (order: Pick<Order, "items">) => order.items.reduce((n, i) => n + i.quantity, 0);
 export const cakesWith = (orders: Pick<Order, "kind" | "status" | "items">[], status: Order["status"]) =>
   orders.reduce((n, o) => o.kind === "noel" && o.status === status ? n + cakesIn(o) : n, 0);
 export const cakesAccepted = (orders: Pick<Order, "kind" | "status" | "items">[]) => cakesWith(orders, "confirmed");
 export const remainingCakes = (orders: Pick<Order, "kind" | "status" | "items">[]) =>
   Math.max(0, maxCakes - cakesAccepted(orders));
-export const fullMessage = `Les ${maxCakes} bûches sont réservées. Votre demande reste possible, sous réserve d’acceptation par Ena.`;
+export const fullMessage = `Toutes les bûches sont réservées. Votre demande reste possible, sous réserve d’acceptation par Ena.`;
 export const beyondMessage = (left: number) => `Au-delà de ${left} bûche${left > 1 ? "s" : ""}, votre demande est sous réserve d’acceptation par Ena.`;
 
 // Le 24 décembre est réservé aux bûches : pas de commande traiteur ce jour-là.
