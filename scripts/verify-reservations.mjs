@@ -208,7 +208,7 @@ try {
   rows[0] = {...rows[0], items:[{name:"L’Intense", quantity:15}]};
   await page.goto(base+"/noel.html");
   await page.locator(".reserve", {hasText:"Réserver"}).tap();
-  await page.getByText("Les 15 bûches sont réservées. Votre demande reste possible, sous réserve d’acceptation par Ena.").waitFor();
+  await page.getByText("Toutes les bûches sont réservées. Votre demande reste possible, sous réserve d’acceptation par Ena.").waitFor();
   assert.equal(await page.locator("form .step").count(), 3);
   await page.screenshot({path:"output/complet.png"});
   rows = before;

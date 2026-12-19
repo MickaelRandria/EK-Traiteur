@@ -677,3 +677,78 @@ input {
     width: min(45vw, max(270px, calc((100dvh - var(--dock) - 78px) * 0.5625)));
   }
 }
+
+/* Pop-in de départ : une carte façon croquis, bord festonné et cadre à pois. */
+.modal.depart {
+  width: min(calc(100vw - 12px), 396px);
+  padding: 54px 6px 14px;
+  background: transparent;
+  overflow-x: hidden;
+}
+.modal.depart[open] { animation: popin 0.6s cubic-bezier(0.2, 1.35, 0.4, 1) both; }
+@keyframes popin { from { opacity: 0; transform: translateY(90px) rotate(-7deg) scale(0.86); } }
+.depart .close { top: -50px; right: 0; background: var(--cream); }
+.carte-depart { position: relative; transform: rotate(-0.8deg); filter: drop-shadow(0 18px 28px #14040a73); }
+.bouchees {
+  position: absolute; z-index: 2; top: -50px; inset-inline: 0;
+  display: flex; justify-content: center; gap: 2px; pointer-events: none;
+}
+.bouchees span { animation: flotte 2.8s ease-in-out infinite alternate; }
+.bouchees span:nth-child(2) { animation-delay: -0.9s; }
+.bouchees span:nth-child(3) { animation-delay: -1.8s; }
+@keyframes flotte { to { transform: translateY(-5px); } }
+.bouchees img { display: block; width: 80px; height: auto; transform: rotate(-9deg); }
+.bouchees span:nth-child(2) img { width: 84px; transform: translateY(-8px) rotate(2deg); }
+.bouchees span:nth-child(3) img { transform: rotate(8deg); }
+.feston {
+  padding: 7px;
+  background: var(--paper);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, radial-gradient(closest-side, #000 96%, #0000) 0 0 / 14px 14px round;
+  mask: linear-gradient(#000 0 0) content-box, radial-gradient(closest-side, #000 96%, #0000) 0 0 / 14px 14px round;
+}
+.cadre {
+  margin: 6px; padding: 40px 14px 16px;
+  border: 5px solid #6e1830; border-radius: 10px;
+  outline: 2px dotted var(--paper); outline-offset: -4px;
+}
+.cadre form, .merci { display: flex; flex-direction: column; gap: 10px; }
+.cadre h2 { text-align: center; font: clamp(30px, 8.6vw, 38px)/1.15 "Pinyon Script", cursive; }
+.cadre .mot, .aparte { text-align: center; font: 500 21px/1.12 Caveat, cursive; }
+.aparte u { text-decoration: underline wavy; text-underline-offset: 4px; }
+.aparte a { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.cadre .raisons { margin: 0; gap: 6px; grid-template-columns: repeat(2, minmax(0, 1fr)); font-size: 13px; }
+.raisons label {
+  position: relative; display: flex; align-items: center; gap: 7px;
+  min-height: 44px; padding: 0 8px; border-radius: 10px;
+  background: #ffffff61; line-height: 1.15; cursor: pointer;
+}
+.raisons label:has(:checked) { background: var(--cream); font-weight: bold; }
+.raisons label:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.raisons input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.raisons svg { flex: none; width: 22px; height: 22px; }
+.raisons .coche { stroke-dasharray: 24; animation: trace 0.35s ease-out both; }
+@keyframes trace { from { stroke-dashoffset: 24; } }
+.precision { display: flex; flex-direction: column; font: 600 21px/1.1 Caveat, cursive; }
+.precision textarea {
+  height: 56px; padding: 0 4px; border: 0; resize: none;
+  font: 500 20px/28px Caveat, cursive; color: var(--ink);
+  background: repeating-linear-gradient(transparent 0 27px, #53112640 27px 28px);
+}
+.precision textarea::placeholder { color: #531126a6; }
+.precision textarea:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.envoyer {
+  min-height: 48px; margin-top: 4px; border-radius: 99px;
+  background: var(--ink); color: var(--cream); font-weight: bold;
+}
+.envoyer:disabled { opacity: 0.5; }
+.sans-reponse { margin: -4px auto 0; padding: 0 12px; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+.merci { align-items: center; text-align: center; }
+.merci h2:focus { outline: none; }
+.merci .signature { font: 30px/1 "Pinyon Script", cursive; }
+.merci .dm-link { min-height: 44px; text-decoration: underline; }
+@media (max-width: 359px) {
+  .cadre .raisons { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .modal.depart[open], .bouchees span, .raisons .coche { animation: none; }
+}

@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { LockKeyhole, LogOut, Phone, RefreshCw, Trash2 } from "lucide-react";
 import { cakesWith, formatPhone, interestLabels, maxCakes, normalizePhone, statuses, type Order } from "../reservations";
 import { formatEventDate, formatPrice } from "../utils/order";
-import { statEvents, type StatEvent, type Stats } from "../stats";
+import { departureReasons, statEvents, type DepartureReason, type StatEvent, type Stats } from "../stats";
 import "./style.css";
 
 const categories = { all: "Toutes", noel: "Bûches de Noël", traiteur: "Traiteur" };
@@ -46,6 +46,7 @@ function Data({ stats, wishes, error }: { stats?: Stats; wishes: readonly (reado
       <b>Sondage · prochaine occasion</b>
       <div>{wishes.map(([label, n]) => label + " : " + n).join(" · ")}</div>
     </aside>}
+    <Departures stats={stats} shown={total("depart")} />
     {!!days.length && <table>
       <thead><tr><th>Jour</th><th>QR</th><th>Insta</th><th>Carte</th><th>Formul.</th><th>Demandes</th></tr></thead>
       <tbody>{days.slice(0, 14).map(d => <tr key={d}><td>{dayLabel(d)}</td>
@@ -54,6 +55,29 @@ function Data({ stats, wishes, error }: { stats?: Stats; wishes: readonly (reado
     <p className="info">Un même visiteur est compté à chaque visite : rien ne permet de le reconnaître (ni cookie, ni identifiant).
       Les scans d’avant la mise en place se lisent dans Vercel, onglet Analytics, ligne /qr.</p>
   </div>;
+}
+
+// Réponses à la pop-in de départ : ce qui a retenu ceux qui ont fermé le formulaire sans réserver.
+function Departures({ stats, shown }: { stats: Stats; shown: number }) {
+  const list = stats.departures ?? [];
+  if (!list.length && !shown) return null;
+  const byReason = (id: DepartureReason) => list.filter(d => d.reason === id).length;
+  const notes = list.filter(d => d.note);
+  return <aside className="departs">
+    <b>Pourquoi ils partent sans réserver</b>
+    <div>{shown} pop-in{shown > 1 ? "s" : ""} affichée{shown > 1 ? "s" : ""} → {list.length} réponse{list.length > 1 ? "s" : ""} ({percent(list.length, shown)})</div>
+    <ul className="reasons">
+      {(Object.keys(departureReasons) as DepartureReason[]).map(id =>
+        <li key={id}><span>{departureReasons[id]}</span><b>{byReason(id)}</b></li>)}
+    </ul>
+    {!!notes.length && <>
+      <b>Leurs mots</b>
+      <ul className="notes">{notes.slice(0, 40).map(d => <li key={d.at + d.reason}>
+        <small>{received.format(d.at)} · {departureReasons[d.reason] ?? d.reason}</small>
+        <q>{d.note}</q>
+      </li>)}</ul>
+    </>}
+  </aside>;
 }
 
 function Inbox() {

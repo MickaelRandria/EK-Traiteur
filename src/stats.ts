@@ -8,9 +8,30 @@ export const statEvents = {
   accueil: "Visites de l’accueil",
   formulaire: "Formulaires de réservation ouverts",
   demande: "Demandes de bûches envoyées",
+  depart: "Pop-ins de départ affichées",
 } as const;
 export type StatEvent = keyof typeof statEvents;
-export type Stats = { since: string; days: Record<string, Partial<Record<StatEvent, number>>> };
+
+// Pop-in de départ : ce qui a retenu un visiteur qui ferme le formulaire sans réserver.
+// Anonyme : seulement la raison, un mot facultatif et l’heure.
+export const departureReasons = {
+  prix: "Le prix",
+  parfums: "Les parfums",
+  date: "La date, le retrait",
+  plustard: "Je reviendrai",
+  instagram: "Plutôt Instagram",
+  autre: "Autre chose",
+} as const;
+export type DepartureReason = keyof typeof departureReasons;
+export type Departure = { at: number; reason: DepartureReason; note?: string };
+export const departureNoteMax = 300;
+export const departuresKept = 500;
+
+export type Stats = {
+  since: string;
+  days: Record<string, Partial<Record<StatEvent, number>>>;
+  departures?: Departure[];
+};
 
 // Adresse d’arrivée → canal. /qr, /insta et /wa affichent la carte de Noël.
 export function arrivalOf(pathname: string): StatEvent | undefined {

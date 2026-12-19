@@ -18,6 +18,8 @@
   "dependencies": {
     "@fontsource-variable/cormorant-garamond": "^5.3.1",
     "@fontsource-variable/jost": "^5.3.1",
+    "@fontsource/caveat": "^5.3.1",
+    "@fontsource/pinyon-script": "^5.3.1",
     "@tailwindcss/vite": "^4.1.14",
     "@vercel/analytics": "^2.0.1",
     "@vercel/blob": "^2.9.0",
