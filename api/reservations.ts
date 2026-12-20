@@ -3,6 +3,7 @@ import { get, put, BlobPreconditionFailedError } from "@vercel/blob";
 import { closedCateringDates, interestOptions, type Interest, closedCateringMessage, closingTime, normalizePhone, price,
   remainingCakes, statuses, type Order } from "../src/reservations.js";
 import { recipes } from "../src/noel/recipes.js";
+import { channels } from "../src/stats.js";
 import { MENU_DATA } from "../src/data/menuData.js";
 import { describeEvent, getMinEventDate, isQuoteItem, MIN_PIECES_PER_VARIETY, OCCASIONS, RECEPTION_FORMATS } from "../src/utils/order.js";
 
@@ -67,8 +68,10 @@ function parseOrder(data: Record<string, unknown>, now: number): Entry | Respons
     return error("Vérifiez votre numéro de téléphone et son indicatif.");
   if (delivery && (address.length < 6 || address.length > 250))
     return error("Indiquez votre adresse complète avec la ville.");
+  // Canal d’arrivée (Instagram, QR code…), seulement parmi les valeurs connues.
+  const channel = channels.find(c => c === data.channel);
   const common = {
-    requestId, delivery, name, phone, address,
+    requestId, delivery, name, phone, address, ...(channel && { channel }),
     reference: "EK-" + randomBytes(5).toString("hex").toUpperCase(),
     created: now, status: "pending" as const,
   };
@@ -182,7 +185,10 @@ export async function handle(request: Request, read = loadOrders, write = saveOr
       if (index < 0) return error("Demande introuvable. Actualisez la liste.", 404);
       const target = orders[index];
       if (method === "DELETE") orders.splice(index, 1);
-      else orders[index].status = body.status;
+      else {
+        if (target.status === "pending" && body.status !== "pending" && !target.answered) target.answered = now;
+        target.status = body.status;
+      }
     }
     try {
       await write(orders, etag);

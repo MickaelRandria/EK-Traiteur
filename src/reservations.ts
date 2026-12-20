@@ -1,3 +1,4 @@
+import type { Channel } from "./stats";
 // Commandes et questions par message : Instagram uniquement (pas de téléphone ni de WhatsApp).
 // ig.me/m/… ouvre directement la conversation dans l’appli Instagram.
 export const instagramHandle = "@enaskitchen._";
@@ -94,4 +95,8 @@ export type Order = {
   total: number;
   /** Bûches : envies déclarées après la commande (facultatif, absent des anciennes demandes). */
   interests?: Interest[];
+  /** Canal d’arrivée de la visite (depuis le 20 décembre 2026, absent des demandes plus anciennes). */
+  channel?: Channel;
+  /** Première réponse d’Ena : l’heure où la demande a quitté « À confirmer ». */
+  answered?: number;
 };
