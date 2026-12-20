@@ -3,7 +3,8 @@ import { createRoot } from "react-dom/client";
 import { LockKeyhole, LogOut, Phone, RefreshCw, Trash2 } from "lucide-react";
 import { cakesWith, formatPhone, interestLabels, maxCakes, normalizePhone, statuses, type Order } from "../reservations";
 import { formatEventDate, formatPrice } from "../utils/order";
-import { departureReasons, statEvents, type DepartureReason, type StatEvent, type Stats } from "../stats";
+import type { Stats } from "../stats";
+import { Data } from "./Data";
 import "./style.css";
 
 const categories = { all: "Toutes", noel: "Bûches de Noël", traiteur: "Traiteur" };
@@ -15,70 +16,6 @@ const REFRESH = 60_000;
 // Les demandes à confirmer d’abord, puis les plus récentes.
 const byPriority = (a: Order, b: Order) =>
   Number(b.status === "pending") - Number(a.status === "pending") || b.created - a.created;
-
-const dayLabel = (day: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" })
-  .format(new Date(day + "T12:00:00Z"));
-const percent = (part: number, whole: number) => whole ? Math.round(part / whole * 100) + " %" : "–";
-
-// Onglet « Données » : compteurs maison, totaux par jour, sans aucune donnée de visiteur.
-function Data({ stats, wishes, error }: { stats?: Stats; wishes: readonly (readonly [string, number])[]; error: string }) {
-  if (error) return <p role="alert">{error}</p>;
-  if (!stats) return <p role="status">Chargement des données…</p>;
-  const days = Object.keys(stats.days).sort().reverse();
-  const total = (event: StatEvent) => days.reduce((n, d) => n + (stats.days[d][event] ?? 0), 0);
-  const today = days[0];
-  const arrivals = total("qr") + total("insta") + total("wa") + total("carte");
-  const shown: StatEvent[] = ["qr", "insta", "carte", "accueil", "formulaire", "demande"];
-  return <div className="data">
-    <section className="stock" aria-label="Scans du QR code">
-      <div><b>{total("qr")}</b> scan{total("qr") > 1 ? "s" : ""} du QR code</div>
-      <div>dont <b>{today ? stats.days[today].qr ?? 0 : 0}</b> aujourd’hui · comptés depuis le {dayLabel(stats.since)}</div>
-    </section>
-    <div className="figures">
-      {shown.map(e => <div key={e}><b>{total(e)}</b><span>{statEvents[e]}</span></div>)}
-    </div>
-    <aside>
-      <b>Parcours sur la carte de Noël</b>
-      <div>{arrivals} arrivée{arrivals > 1 ? "s" : ""} → {total("formulaire")} formulaire{total("formulaire") > 1 ? "s" : ""} ouvert{total("formulaire") > 1 ? "s" : ""} ({percent(total("formulaire"), arrivals)})
-        → {total("demande")} demande{total("demande") > 1 ? "s" : ""} ({percent(total("demande"), total("formulaire"))} des formulaires)</div>
-    </aside>
-    {wishes.some(([, n]) => n) && <aside className="wishes">
-      <b>Sondage · prochaine occasion</b>
-      <div>{wishes.map(([label, n]) => label + " : " + n).join(" · ")}</div>
-    </aside>}
-    <Departures stats={stats} shown={total("depart")} />
-    {!!days.length && <table>
-      <thead><tr><th>Jour</th><th>QR</th><th>Insta</th><th>Carte</th><th>Formul.</th><th>Demandes</th></tr></thead>
-      <tbody>{days.slice(0, 14).map(d => <tr key={d}><td>{dayLabel(d)}</td>
-        {(["qr", "insta", "carte", "formulaire", "demande"] as StatEvent[]).map(e => <td key={e}>{stats.days[d][e] ?? 0}</td>)}</tr>)}</tbody>
-    </table>}
-    <p className="info">Un même visiteur est compté à chaque visite : rien ne permet de le reconnaître (ni cookie, ni identifiant).
-      Les scans d’avant la mise en place se lisent dans Vercel, onglet Analytics, ligne /qr.</p>
-  </div>;
-}
-
-// Réponses à la pop-in de départ : ce qui a retenu ceux qui ont fermé le formulaire sans réserver.
-function Departures({ stats, shown }: { stats: Stats; shown: number }) {
-  const list = stats.departures ?? [];
-  if (!list.length && !shown) return null;
-  const byReason = (id: DepartureReason) => list.filter(d => d.reason === id).length;
-  const notes = list.filter(d => d.note);
-  return <aside className="departs">
-    <b>Pourquoi ils partent sans réserver</b>
-    <div>{shown} pop-in{shown > 1 ? "s" : ""} affichée{shown > 1 ? "s" : ""} → {list.length} réponse{list.length > 1 ? "s" : ""} ({percent(list.length, shown)})</div>
-    <ul className="reasons">
-      {(Object.keys(departureReasons) as DepartureReason[]).map(id =>
-        <li key={id}><span>{departureReasons[id]}</span><b>{byReason(id)}</b></li>)}
-    </ul>
-    {!!notes.length && <>
-      <b>Leurs mots</b>
-      <ul className="notes">{notes.slice(0, 40).map(d => <li key={d.at + d.reason}>
-        <small>{received.format(d.at)} · {departureReasons[d.reason] ?? d.reason}</small>
-        <q>{d.note}</q>
-      </li>)}</ul>
-    </>}
-  </aside>;
-}
 
 function Inbox() {
   const [key, setKey] = useState("");
@@ -201,10 +138,6 @@ function Inbox() {
   const pending = subset.filter(o => o.status === "pending").length;
   // Stock du 24 : seules les bûches acceptées comptent, quels que soient les filtres.
   const accepted = cakesWith(orders, "confirmed");
-  // Sondage « prochaine occasion », sur toutes les demandes.
-  const wishes = Object.entries(interestLabels)
-    .map(([id, label]) => [label, orders.filter(o => o.interests?.includes(id as never)).length] as const)
-    .filter(([label, n]) => n || !label.includes("ancien"));
   const waiting = cakesWith(orders, "pending");
   const left = maxCakes - accepted;
   const cakes = new Map<string, number>();
@@ -229,13 +162,14 @@ function Inbox() {
     </form> : <>
       <div className="heading">
         <h1>{view === "data" ? "Données" : "Réservations"}</h1>
+        {view === "data" && updated && <span className="updated"><i />Mis à jour à {clock.format(updated)}</span>}
         <button disabled={busy} onClick={() => load(key)} aria-label="Actualiser"><RefreshCw /></button>
       </div>
       <nav className="views">
         <button aria-pressed={view === "orders"} onClick={() => setView("orders")}>Réservations</button>
         <button aria-pressed={view === "data"} onClick={() => setView("data")}>Données</button>
       </nav>
-      {view === "data" ? <Data stats={stats} wishes={wishes} error={statsError} /> : <>
+      {view === "data" ? <Data stats={stats} orders={orders} error={statsError} /> : <>
       <section className="stock" aria-label="Bûches du 24 décembre">
         <div><b>{accepted}</b> sur {maxCakes} bûches acceptées</div>
         <div>{left >= 0 ? <>{left} restante{left > 1 ? "s" : ""} sur le site</> : <>{-left} de plus que prévu</>} · <b>{waiting}</b> en attente de réponse</div>
@@ -253,10 +187,6 @@ function Inbox() {
           {Object.entries(statuses).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
         </select>
       </div>
-      {wishes.some(([, n]) => n) && <aside className="wishes">
-        <b>Sondage · prochaine occasion</b>
-        <div>{wishes.map(([label, n]) => label + " : " + n).join(" · ")}</div>
-      </aside>}
       {!!cakes.size && <aside>
         <b>Bûches confirmées · 24 décembre</b>
         <div>{Array.from(cakes, ([name, qty]) => qty + " × " + name).join(" · ")}</div>

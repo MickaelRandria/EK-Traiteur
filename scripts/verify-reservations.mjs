@@ -51,8 +51,17 @@ assert.equal((await request("POST",{...classic,date:"2026-12-15"})).status,400);
 assert.equal((await request("POST",{...classic,items:[{id:"bao-poulet",quantity:1}]})).status,400);
 assert.equal((await request("POST",classic)).status,201);
 assert.equal(rows[0].total,48);
-assert.equal((await request("PATCH",{...result,status:"confirmed"},true)).status,200);
+assert.equal((await request("PATCH",{...result,status:"confirmed"},true,now+90*60000)).status,200);
 assert.equal(rows[1].status,"confirmed");
+assert.equal(rows[1].answered, now+90*60000); // heure de la première réponse d’Ena
+assert.equal((await request("PATCH",{...result,status:"pending"},true,now+99*60000)).status,200);
+assert.equal(rows[1].answered, now+90*60000); // une seule fois
+const tagged = {...cake, phone:"0699999999", requestId:"9".repeat(32), counts:[0,1,0]};
+assert.equal((await request("POST",{...tagged, channel:"insta"})).status,201);
+assert.equal(rows[0].channel,"insta");
+assert.equal((await request("POST",{...tagged, requestId:"8".repeat(32), channel:"pirate"})).status,201);
+assert.equal(rows[0].channel,undefined); // canal inconnu ignoré
+rows.splice(0,2);
 assert.equal((await request("DELETE",result,true)).status,200);
 assert.equal(rows.length,1);
 const saved = structuredClone(rows);
@@ -218,7 +227,6 @@ try {
   await page.locator("form button").tap();
   await page.locator("article").first().waitFor();
   assert.equal(await page.locator("article").count(),2);
-  assert.match(await page.locator(".wishes").innerText(), /Saint-Valentin : 0 · Pâques : 1 · Fête des mères : 0 · Anniversaires : 0 · Galette \(ancien sondage\) : 1/);
   assert.match(await page.locator("article").first().innerText(), /Avis pour la suite : Pâques/);
   assert.match(await page.locator("main").innerText(), /Avis pour la suite : Galette \(ancien sondage\)/);
   assert.match(await page.locator(".stock").innerText(), /0 sur 15 bûches acceptées[\s\S]*15 restantes sur le site · 1 en attente de réponse/);
@@ -265,10 +273,61 @@ try {
   await scan.locator(".step").first().waitFor();
   for (let i = 0; i < 20 && !(statsData?.days["2026-12-15"]?.formulaire); i++) await scan.waitForTimeout(100);
   assert.deepEqual(statsData.days["2026-12-15"], {qr:1, formulaire:1});
+  // Recharger la page ne recompte pas la visite ni le formulaire.
+  await scan.reload();
+  await scan.locator(".reserve").tap();
+  await scan.locator(".step").first().waitFor();
+  await scan.waitForTimeout(500);
+  assert.deepEqual(statsData.days["2026-12-15"], {qr:1, formulaire:1});
+  // Lien de la carte ouvert dans l’appli Instagram : compté Instagram, et la demande le garde.
+  const insta = await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,serviceWorkers:"block",
+    userAgent:"Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 360.0.0"});
+  await insta.route(site + "/**", async route => {
+    const url = new URL(route.request().url());
+    const req = route.request();
+    if (url.pathname.startsWith("/_vercel/")) return route.fulfill({status:204, body:""});
+    if (url.pathname === "/api/stats") {
+      const res = await stats.handle(new Request(url, {method:req.method(), headers:req.headers(), body:req.postData()}), statsRead, statsWrite, now);
+      return route.fulfill({status:res.status, contentType:"application/json", body:await res.text()});
+    }
+    if (url.pathname.startsWith("/api/reservations")) {
+      const res = await handle(new Request(url, {method:req.method(), headers:req.headers(), body:req.postData()}), read, write, now);
+      return route.fulfill({status:res.status, contentType:"application/json", body:await res.text()});
+    }
+    const res = await fetch(base + url.pathname + url.search);
+    return route.fulfill({status:res.status, headers:{"content-type":res.headers.get("content-type") || "text/html"}, body:Buffer.from(await res.arrayBuffer())});
+  });
+  const story = await insta.newPage();
+  story.setDefaultTimeout(7500);
+  await story.goto(site + "/noel.html");
+  for (let i = 0; i < 20 && !(statsData?.days["2026-12-15"]?.insta); i++) await story.waitForTimeout(100);
+  assert.equal(statsData.days["2026-12-15"].insta, 1);
+  assert.equal(statsData.days["2026-12-15"].carte, undefined);
+  await story.locator(".reserve").tap();
+  await story.locator(".step button").nth(1).tap();
+  await story.locator("[name=name]").fill("Test Story");
+  await story.locator("[name=phone]").fill("0655555555");
+  await story.locator("button[type=submit]").tap();
+  await story.locator(".receipt").waitFor();
+  assert.equal(rows[0].channel, "insta");
+  await insta.close();
+  console.log("Provenance: Instagram reconnu avec le lien de la carte, une visite par onglet, canal gardé avec la demande OK");
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await page.getByText("1 nouvelle demande").waitFor();
   await page.locator(".views button", {hasText:"Données"}).tap();
-  await page.locator(".data .stock", {hasText:"1 scan du QR code"}).waitFor();
-  assert.match(await page.locator(".data .figures").innerText(), /1\s*Formulaires de réservation ouverts/);
+  await page.locator(".data .kpis", {hasText:"Demandes reçues"}).waitFor();
+  const kpis = await page.locator(".data .kpis").innerText();
+  assert.match(kpis, /Demandes reçues\s*3/);
+  assert.match(kpis, /1\s*\/ 15/);
+  const channelsText = await page.locator(".data table").first().innerText();
+  assert.match(channelsText, /Instagram\s*1\s*1\s*100 %/);
+  assert.match(channelsText, /QR code du flyer\s*1\s*0/);
+  assert.match(channelsText, /Provenance inconnue[\s\S]*2/);
+  assert.match(await page.locator("#sondage").locator("..").innerText(), /Pâques\s*1[\s\S]*1 client sur 3 a répondu/);
+  assert.match(await page.locator(".data .funnel").innerText(), /Visiteurs\s*2[\s\S]*formulaire\s*2/);
   await page.screenshot({path:"output/donnees.png", fullPage:true});
+  await page.setViewportSize({width:1280, height:900});
+  await page.screenshot({path:"output/donnees-large.png", fullPage:true});
   await live.close();
   console.log("Données: scan /qr compté automatiquement, onglet Données à jour OK");
 } finally { await browser.close(); }

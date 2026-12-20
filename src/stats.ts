@@ -33,13 +33,28 @@ export type Stats = {
   departures?: Departure[];
 };
 
+// Canaux d’arrivée, qui s’excluent : chaque visite en a un seul.
+export const channels = ["insta", "qr", "accueil", "carte", "wa"] as const;
+export type Channel = typeof channels[number];
+export const channelLabels: Record<Channel, string> = {
+  insta: "Instagram", qr: "QR code du flyer", accueil: "Page d’accueil", carte: "Carte en direct", wa: "WhatsApp",
+};
+// Jour où le site a commencé à reconnaître Instagram quel que soit le lien,
+// et à noter la provenance de chaque demande. Avant, la story menait à la carte : comptée « Carte en direct ».
+export const channelsFrom = "2026-12-20";
+
 // Adresse d’arrivée → canal. /qr, /insta et /wa affichent la carte de Noël.
-export function arrivalOf(pathname: string): StatEvent | undefined {
+// Le navigateur intégré d’Instagram (story, bio, message) se présente avec le mot « Instagram » :
+// la visite compte pour Instagram même avec le lien de la carte ou de l’accueil.
+// Le QR code et /wa restent sûrs : leur adresse n’est publiée qu’à cet endroit.
+export function arrivalOf(pathname: string, userAgent = "", referrer = ""): Channel | undefined {
   const path = pathname.replace(/\/+$/, "") || "/";
-  if (path === "/") return "accueil";
-  if (path === "/noel.html" || path === "/noel") return "carte";
-  if (path === "/qr" || path === "/insta" || path === "/wa") return path.slice(1) as StatEvent;
-  return undefined;
+  const known = path === "/" ? "accueil" : path === "/noel.html" || path === "/noel" ? "carte"
+    : path === "/qr" || path === "/insta" || path === "/wa" ? path.slice(1) as Channel : undefined;
+  if (!known || known === "qr" || known === "wa") return known;
+  let from = "";
+  try { from = referrer ? new URL(referrer).hostname : ""; } catch { /* adresse illisible */ }
+  return /\bInstagram\b/i.test(userAgent) || /(^|\.)instagram\.com$/i.test(from) ? "insta" : known;
 }
 
 // Jour à Bordeaux, au format 2026-12-16.

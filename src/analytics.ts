@@ -1,5 +1,5 @@
 import { inject, pageview } from "@vercel/analytics";
-import { arrivalOf, type DepartureReason, type StatEvent } from "./stats";
+import { arrivalOf, channels, type Channel, type DepartureReason, type StatEvent } from "./stats";
 
 // Vercel Web Analytics : sans cookie ni donnée personnelle, seulement sur le site en ligne
 // (ni les préversions, ni les tests locaux). La page des demandes n'est pas mesurée.
@@ -22,14 +22,37 @@ export function departure(reason: DepartureReason, note: string) {
     body: JSON.stringify({ departure: { reason, note } }),
   }).catch(() => { /* hors ligne : la réponse est perdue */ });
 }
-const arrival = live ? arrivalOf(location.pathname) : undefined;
-if (arrival) count(arrival);
+// Une visite = un onglet ouvert : recharger la page ou passer de l’accueil à la carte ne recompte pas.
+// sessionStorage s’efface à la fermeture de l’onglet ; ce n’est ni un cookie ni un identifiant.
+function once(key: string) {
+  try {
+    if (sessionStorage.getItem(key)) return false;
+    sessionStorage.setItem(key, "1");
+  } catch { /* stockage bloqué : on compte quand même */ }
+  return true;
+}
+function remembered(): Channel | undefined {
+  try {
+    const saved = sessionStorage.getItem("ek-canal");
+    return channels.find(c => c === saved);
+  } catch { return undefined; }
+}
+let channel = remembered();
+if (live && !channel) {
+  channel = arrivalOf(location.pathname, navigator.userAgent, document.referrer);
+  if (channel) {
+    try { sessionStorage.setItem("ek-canal", channel); } catch { /* stockage bloqué */ }
+    count(channel);
+  }
+}
+// Canal de la visite, envoyé avec la demande pour savoir d’où viennent les commandes.
+export const arrivalChannel = () => channel;
 
 // L'offre gratuite ne compte que des pages vues : chaque étape du parcours en devient une.
 export function step(path: string) {
   if (!live) return;
   pageview({ path, route: path });
-  if (path === "/noel/formulaire") count("formulaire");
+  if (path === "/noel/formulaire" && once("ek-formulaire")) count("formulaire");
   if (path === "/noel/demande-envoyee") count("demande");
   if (path === "/noel/depart") count("depart");
 }

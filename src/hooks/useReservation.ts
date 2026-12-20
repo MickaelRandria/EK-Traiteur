@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import type { EventPlan } from "../types";
 import { setRemainingCakes } from "./useRemainingCakes";
+import { arrivalChannel } from "../analytics";
 
 type Submission = {
   name: string;
@@ -43,7 +44,7 @@ export function useReservation() {
       }
       const response = await fetch("/api/reservations", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        signal: controller.signal, body: JSON.stringify({ ...data, requestId: last.current.id }),
+        signal: controller.signal, body: JSON.stringify({ ...data, channel: arrivalChannel(), requestId: last.current.id }),
       });
       const result = await response.json();
       if (!response.ok || !result.reference) {
