@@ -17,7 +17,9 @@ async function loadOrders() {
   if (!result.stream || !result.blob.etag) throw new Error("Missing data");
   const orders: Entry[] = await new Response(result.stream).json();
   if (!Array.isArray(orders)) throw new Error("Invalid collection");
-  return { orders, etag: result.blob.etag };
+  // Dès que le fichier dépasse ~1 Ko, il est servi compressé et l’ETag devient
+  // « faible » (W/"…") : put({ ifMatch }) le refuse toujours. On garde l’ETag fort.
+  return { orders, etag: result.blob.etag.replace(/^W\//, "") };
 }
 
 async function saveOrders(orders: Entry[], etag?: string) {

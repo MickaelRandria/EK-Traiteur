@@ -12,7 +12,8 @@ async function loadStats() {
   if (!result.stream || !result.blob.etag) throw new Error("Missing data");
   const stats: Stats = await new Response(result.stream).json();
   if (!stats || typeof stats.days !== "object") throw new Error("Invalid stats");
-  return { stats, etag: result.blob.etag };
+  // ETag faible (W/"…") quand le fichier est servi compressé : ifMatch le refuse. Voir reservations.ts.
+  return { stats, etag: result.blob.etag.replace(/^W\//, "") };
 }
 
 async function saveStats(stats: Stats, etag?: string) {
